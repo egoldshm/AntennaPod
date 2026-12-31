@@ -110,6 +110,7 @@ public class FeedUpdateWorker extends Worker {
             }
         }
         refreshFeeds(toUpdate,  force);
+        DBWriter.fillPersonalQueues(getApplicationContext());
 
         NonSubscribedFeedsCleaner.deleteOldNonSubscribedFeeds(getApplicationContext());
         AutoDownloadManager.getInstance().autodownloadUndownloadedItems(getApplicationContext());

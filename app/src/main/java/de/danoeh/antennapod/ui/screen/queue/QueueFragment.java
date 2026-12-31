@@ -55,6 +55,7 @@ import de.danoeh.antennapod.event.EpisodeDownloadEvent;
 import de.danoeh.antennapod.event.FeedItemEvent;
 import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
+import de.danoeh.antennapod.event.PersonalQueuesEvent;
 import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.playback.PlaybackPositionEvent;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeMultiSelectActionHandler;
@@ -62,6 +63,7 @@ import de.danoeh.antennapod.ui.swipeactions.SwipeActions;
 import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
+import de.danoeh.antennapod.model.feed.PersonalQueue;
 import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.common.EmptyViewHandler;
@@ -97,6 +99,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
     private static final String PREF_SHOW_LOCK_WARNING = "show_lock_warning";
 
     private Disposable disposable;
+    private Disposable titleDisposable;
     private SwipeActions swipeActions;
     private SharedPreferences prefs;
 
@@ -113,6 +116,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
     public void onStart() {
         super.onStart();
         loadItems();
+        loadTitle();
         EventBus.getDefault().register(this);
     }
 
@@ -130,6 +134,9 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         EventBus.getDefault().unregister(this);
         if (disposable != null) {
             disposable.dispose();
+        }
+        if (titleDisposable != null) {
+            titleDisposable.dispose();
         }
     }
 
@@ -284,6 +291,27 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
+    public void onPersonalQueuesChanged(PersonalQueuesEvent event) {
+        loadTitle();
+    }
+
+    private void loadTitle() {
+        if (titleDisposable != null) {
+            titleDisposable.dispose();
+        }
+        titleDisposable = Observable.fromCallable(DBReader::getPersonalQueues)
+                .subscribeOn(Schedulers.computation())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(queues -> {
+                    for (PersonalQueue personalQueue : queues) {
+                        if (personalQueue.isActive()) {
+                            toolbar.setTitle(PersonalQueueDialogs.getDisplayName(requireContext(), personalQueue));
+                        }
+                    }
+                }, error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
+    @Subscribe(threadMode = ThreadMode.MAIN)
     public void updateSpeed(SpeedChangedEvent event) {
         refreshInfoBar();
     }
@@ -293,6 +321,9 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         final int itemId = item.getItemId();
         if (itemId == R.id.queue_lock) {
             toggleQueueLock();
+            return true;
+        } else if (itemId == R.id.switch_personal_queue) {
+            PersonalQueueDialogs.showSwitchDialog(requireContext());
             return true;
         } else if (itemId == R.id.queue_sort) {
             new QueueSortDialog().show(getChildFragmentManager().beginTransaction(), "SortDialog");

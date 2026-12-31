@@ -67,6 +67,12 @@
     <string name="home_surprise_title">Get surprised</string>
     <string name="home_classics_title">Check your classics</string>
     <string name="home_continue_title">Continue listening</string>
+    <string name="home_queue_title">Up next</string>
+    <string name="home_personal_queues_title">My queues</string>
+    <string name="home_personal_queues_empty_text">Create separate queues for different topics or moods. Each queue can fill itself from tags or podcasts.</string>
+    <string name="home_recently_played_title">Recently played</string>
+    <string name="home_recently_played_empty_text">Episodes that you listen to will show up here.</string>
+    <string name="home_in_progress_empty_text">Episodes that you started but did not finish will show up here.</string>
     <string name="home_new_title">See what\'s new</string>
     <string name="home_downloads_title">Manage downloads</string>
     <string name="home_no_recent_unplayed_episodes_text">You already played all recent episodes. Nothing to be surprised here ;)</string>
@@ -391,6 +397,20 @@
     <string name="queue_unlocked">Queue unlocked</string>
     <string name="queue_lock_warning">If you lock the queue, you can no longer reorder episodes.</string>
     <string name="checkbox_do_not_show_again">Do not show again</string>
+    <string name="personal_queue_main">Main queue</string>
+    <string name="personal_queue_new">New queue</string>
+    <string name="personal_queue_edit">Edit queue</string>
+    <string name="personal_queue_switch">Switch queue</string>
+    <string name="personal_queue_add_episode">Add to one of my queues</string>
+    <string name="personal_queue_name">Queue name</string>
+    <string name="personal_queue_name_missing">Enter a name</string>
+    <string name="personal_queue_active">Active · %1$s</string>
+    <string name="personal_queue_fill_explanation">Fill automatically with unplayed episodes from (optional):</string>
+    <string name="personal_queue_choose_tags">Tags (%1$d selected)</string>
+    <string name="personal_queue_choose_podcasts">Podcasts (%1$d selected)</string>
+    <string name="personal_queue_tags_title">Fill from tags</string>
+    <string name="personal_queue_podcasts_title">Fill from podcasts</string>
+    <string name="personal_queue_delete_confirmation">Delete the queue \"%1$s\"? The episodes themselves are kept.</string>
     <string name="clear_queue_label">Clear queue</string>
     <string name="undo">Undo</string>
     <string name="move_to_top_label">Move to top</string>
@@ -692,6 +712,7 @@
     <string name="import_ok">Please press OK to restart AntennaPod</string>
     <string name="import_no_downgrade">This database was exported with a newer version of AntennaPod. Your current installation does not yet know how to handle this file.</string>
     <string name="import_error_label">Import error</string>
+    <string name="listening_log_export_label">Export listening log</string>
     <string name="favorites_export_label">Favorites export</string>
     <string name="favorites_export_summary">Export saved favorites to file</string>
 

@@ -4,6 +4,7 @@ import android.app.backup.BackupManager;
 import android.content.Context;
 import android.database.Cursor;
 import android.net.Uri;
+import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -24,6 +25,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -39,6 +41,7 @@ import de.danoeh.antennapod.event.FeedItemsRemovedEvent;
 import de.danoeh.antennapod.event.FeedListUpdateEvent;
 import de.danoeh.antennapod.event.PlayerStatusEvent;
 import de.danoeh.antennapod.event.playback.PlaybackHistoryEvent;
+import de.danoeh.antennapod.event.PersonalQueuesEvent;
 import de.danoeh.antennapod.event.QueueEvent;
 import de.danoeh.antennapod.event.FeedEvent;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
@@ -48,6 +51,7 @@ import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
+import de.danoeh.antennapod.model.feed.PersonalQueue;
 import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.net.sync.serviceinterface.EpisodeAction;
 
@@ -60,6 +64,8 @@ import de.danoeh.antennapod.net.sync.serviceinterface.EpisodeAction;
 public class DBWriter {
 
     private static final String TAG = "DBWriter";
+    private static final int PERSONAL_QUEUE_INITIAL_EPISODES = 20;
+    private static final long LISTENING_SESSION_MAXIMUM_PAUSE = TimeUnit.MINUTES.toMillis(10);
 
     private static final ExecutorService dbExec;
 
@@ -261,6 +267,7 @@ public class DBWriter {
             PodDBAdapter adapter = PodDBAdapter.getInstance();
             adapter.open();
             adapter.clearPlaybackHistory();
+            adapter.clearListeningSessions();
             adapter.close();
             EventBus.getDefault().post(PlaybackHistoryEvent.listUpdated());
         });
@@ -895,6 +902,174 @@ public class DBWriter {
 
     private static boolean isWithinFirstSubscriptionHour() {
         return System.currentTimeMillis() - UserPreferences.getFirstSubscriptionTime() < TimeUnit.HOURS.toMillis(1);
+    }
+
+    public static Future<?> savePersonalQueue(final Context context, @NonNull final PersonalQueue queue) {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            if (DBReader.getPersonalQueues().isEmpty()) {
+                adapter.insertPersonalQueue("", true);
+            }
+            if (queue.getId() == 0) {
+                queue.setId(adapter.insertPersonalQueue(queue.getName(), false));
+            }
+            adapter.updatePersonalQueue(queue.getId(), queue.getName(), TextUtils.join(",", queue.getFeedIds()),
+                    TextUtils.join(FeedPreferences.TAG_SEPARATOR, queue.getTags()));
+            adapter.close();
+            fillPersonalQueuesSynchronous(context);
+        });
+    }
+
+    public static Future<?> deletePersonalQueue(final long queueId) {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.deletePersonalQueue(queueId);
+            adapter.close();
+            EventBus.getDefault().post(new PersonalQueuesEvent());
+        });
+    }
+
+    public static Future<?> activatePersonalQueue(final Context context, final long queueId) {
+        return runOnDbThread(() -> {
+            long activeId = 0;
+            boolean exists = false;
+            for (PersonalQueue queue : DBReader.getPersonalQueues()) {
+                exists |= queue.getId() == queueId;
+                if (queue.isActive()) {
+                    activeId = queue.getId();
+                }
+            }
+            if (!exists || activeId == queueId) {
+                return;
+            }
+            final List<FeedItem> oldItems = DBReader.getQueue();
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.switchPersonalQueue(activeId, queueId);
+            adapter.close();
+
+            List<FeedItem> newItems = DBReader.getQueue();
+            List<FeedItem> changedItems = new ArrayList<>(newItems);
+            for (FeedItem item : oldItems) {
+                if (!itemListContains(newItems, item.getId())) {
+                    item.removeTag(FeedItem.TAG_QUEUE);
+                    changedItems.add(item);
+                }
+            }
+            EventBus.getDefault().post(QueueEvent.setQueue(newItems));
+            EventBus.getDefault().post(new FeedItemEvent(changedItems, false));
+            EventBus.getDefault().post(new PersonalQueuesEvent());
+            AutoDownloadManager.getInstance().autodownloadUndownloadedItems(context);
+        });
+    }
+
+    public static Future<?> addToPersonalQueue(final Context context, @NonNull final PersonalQueue queue,
+                                               @NonNull final FeedItem item) {
+        return runOnDbThread(() -> {
+            for (PersonalQueue existing : DBReader.getPersonalQueues()) {
+                if (existing.getId() == queue.getId() && existing.isActive()) {
+                    addQueueItem(context, item);
+                    return;
+                }
+            }
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.addToWaitingPersonalQueue(queue.getId(), Collections.singletonList(item));
+            adapter.close();
+            EventBus.getDefault().post(new PersonalQueuesEvent());
+        });
+    }
+
+    public static Future<?> fillPersonalQueues(final Context context) {
+        return runOnDbThread(() -> fillPersonalQueuesSynchronous(context));
+    }
+
+    private static void fillPersonalQueuesSynchronous(final Context context) {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        List<Feed> feeds = DBReader.getFeedList();
+        long newestItemId = adapter.getNewestFeedItemId();
+        for (PersonalQueue queue : DBReader.getPersonalQueues()) {
+            Set<Long> knownFeeds = new HashSet<>();
+            long filledUntil = 0;
+            try (Cursor cursor = adapter.getPersonalQueuesCursor()) {
+                while (cursor.moveToNext()) {
+                    if (cursor.getLong(0) == queue.getId()) {
+                        knownFeeds = DBReader.parseIds(cursor.getString(5));
+                        filledUntil = cursor.getLong(6);
+                    }
+                }
+            }
+            Set<Long> addedFeeds = new HashSet<>();
+            Set<Long> currentFeeds = new HashSet<>();
+            for (Feed feed : feeds) {
+                boolean hasTag = !Collections.disjoint(feed.getPreferences().getTags(), queue.getTags());
+                if (feed.getState() == Feed.STATE_SUBSCRIBED
+                        && (hasTag || queue.getFeedIds().contains(feed.getId()))) {
+                    currentFeeds.add(feed.getId());
+                    if (!knownFeeds.contains(feed.getId())) {
+                        addedFeeds.add(feed.getId());
+                    }
+                }
+            }
+            knownFeeds.retainAll(currentFeeds);
+            List<FeedItem> items = DBReader.getUnplayedItemsForPersonalQueue(
+                    addedFeeds, 0, newestItemId, PERSONAL_QUEUE_INITIAL_EPISODES);
+            items.addAll(DBReader.getUnplayedItemsForPersonalQueue(
+                    knownFeeds, filledUntil, newestItemId, Integer.MAX_VALUE));
+            Collections.sort(items, (a, b) -> Long.compare(
+                    a.getPubDate() == null ? 0 : a.getPubDate().getTime(),
+                    b.getPubDate() == null ? 0 : b.getPubDate().getTime()));
+            if (queue.isActive()) {
+                addQueueItem(context, items.toArray(new FeedItem[0]));
+            } else {
+                adapter.addToWaitingPersonalQueue(queue.getId(), items);
+            }
+            adapter.setPersonalQueueFilled(queue.getId(), TextUtils.join(",", currentFeeds), newestItemId);
+        }
+        adapter.close();
+        EventBus.getDefault().post(new PersonalQueuesEvent());
+    }
+
+    public static Future<?> removeFromWaitingPersonalQueues(final long itemId) {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.removeFromWaitingPersonalQueues(itemId);
+            adapter.close();
+            EventBus.getDefault().post(new PersonalQueuesEvent());
+        });
+    }
+
+    public static Future<?> recordListening(final FeedMedia media, final int fromPosition, final int toPosition,
+                                            final float speed, final long timestamp) {
+        return runOnDbThread(() -> {
+            if (media.getItem() == null || toPosition <= fromPosition || speed <= 0) {
+                return;
+            }
+            String queueName = "";
+            for (PersonalQueue queue : DBReader.getPersonalQueues()) {
+                if (queue.isActive()) {
+                    queueName = queue.getName();
+                }
+            }
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.recordListening(media, queueName, fromPosition, toPosition,
+                    (long) ((toPosition - fromPosition) / speed), timestamp, LISTENING_SESSION_MAXIMUM_PAUSE);
+            adapter.close();
+        });
+    }
+
+    public static Future<?> markListeningFinished(final long itemId) {
+        return runOnDbThread(() -> {
+            PodDBAdapter adapter = PodDBAdapter.getInstance();
+            adapter.open();
+            adapter.markListeningFinished(itemId);
+            adapter.close();
+        });
     }
 
     /**

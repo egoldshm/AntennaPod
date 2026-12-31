@@ -669,6 +669,8 @@ public class Media3PlaybackService extends MediaLibraryService {
         }
         if (position > playedDurationCountedUntil) {
             currentPlayable.incrementPlayedDuration(position - playedDurationCountedUntil);
+            DBWriter.recordListening(currentPlayable, playedDurationCountedUntil, position,
+                    player.getPlaybackParameters().speed, System.currentTimeMillis());
         }
         playedDurationCountedUntil = position;
     }
@@ -776,6 +778,10 @@ public class Media3PlaybackService extends MediaLibraryService {
         boolean wasPlayed = String.valueOf(media.getId()).equals(playedMediaId);
         queueLoaderDisposable = Maybe.fromCallable(() -> {
             FeedItem nextItem = DBReader.getNextInQueue(item);
+            if (nextItem == null && !DBReader.getQueueIDList().contains(item.getId())) {
+                List<FeedItem> queue = DBReader.getQueue();
+                nextItem = queue.isEmpty() ? null : queue.get(0);
+            }
             boolean hasNext = nextItem != null && nextItem.getMedia() != null;
             PlayableUtils.updateDatabaseAfterPlayback(this, media, startPosition, ended, wasSkipped, wasPlayed);
             if (hasNext) {

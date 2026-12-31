@@ -1,6 +1,7 @@
 package de.danoeh.antennapod.storage.database;
 
 import android.database.Cursor;
+import android.text.TextUtils;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -11,8 +12,10 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import de.danoeh.antennapod.model.feed.Chapter;
 import de.danoeh.antennapod.model.feed.Feed;
@@ -22,6 +25,8 @@ import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedOrder;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
+import de.danoeh.antennapod.model.feed.ListeningSession;
+import de.danoeh.antennapod.model.feed.PersonalQueue;
 import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.model.feed.SubscriptionsFilter;
 import de.danoeh.antennapod.model.download.DownloadResult;
@@ -208,6 +213,90 @@ public final class DBReader {
             List<FeedItem> items = extractItemlistFromCursor(cursor);
             loadFeedDataOfFeedItemList(items);
             return items;
+        } finally {
+            adapter.close();
+        }
+    }
+
+    @NonNull
+    public static synchronized List<PersonalQueue> getPersonalQueues() {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        List<PersonalQueue> queues = new ArrayList<>();
+        try (Cursor cursor = adapter.getPersonalQueuesCursor()) {
+            while (cursor.moveToNext()) {
+                Set<String> tags = new HashSet<>();
+                for (String tag : TextUtils.split(cursor.getString(4), FeedPreferences.TAG_SEPARATOR)) {
+                    tags.add(tag);
+                }
+                queues.add(new PersonalQueue(cursor.getLong(0), cursor.getString(1), cursor.getInt(2) == 1,
+                        parseIds(cursor.getString(3)), tags));
+            }
+        }
+        for (PersonalQueue queue : queues) {
+            try (Cursor cursor = adapter.getPersonalQueueContentCursor(queue.getId(), queue.isActive())) {
+                queue.setContent(cursor.getCount(), cursor.moveToFirst() ? cursor.getString(0) : null);
+            }
+        }
+        adapter.close();
+        return queues;
+    }
+
+    @NonNull
+    static Set<Long> parseIds(@NonNull String ids) {
+        Set<Long> result = new HashSet<>();
+        for (String id : TextUtils.split(ids, ",")) {
+            result.add(Long.parseLong(id));
+        }
+        return result;
+    }
+
+    @NonNull
+    static synchronized List<FeedItem> getUnplayedItemsForPersonalQueue(Set<Long> feedIds, long afterItemId,
+                                                                        long untilItemId, int limit) {
+        if (feedIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (FeedItemCursor cursor = new FeedItemCursor(adapter.getUnplayedItemsForPersonalQueueCursor(
+                TextUtils.join(",", feedIds), afterItemId, untilItemId, limit))) {
+            List<FeedItem> items = extractItemlistFromCursor(cursor);
+            loadFeedDataOfFeedItemList(items);
+            return items;
+        } finally {
+            adapter.close();
+        }
+    }
+
+    @NonNull
+    public static synchronized Set<Long> getItemIdsWaitingInPersonalQueues() {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (Cursor cursor = adapter.getWaitingInPersonalQueuesCursor()) {
+            Set<Long> ids = new HashSet<>();
+            while (cursor.moveToNext()) {
+                ids.add(cursor.getLong(0));
+            }
+            return ids;
+        } finally {
+            adapter.close();
+        }
+    }
+
+    @NonNull
+    public static synchronized List<ListeningSession> getListeningSessions() {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (Cursor cursor = adapter.getListeningSessionsCursor()) {
+            List<ListeningSession> sessions = new ArrayList<>(cursor.getCount());
+            while (cursor.moveToNext()) {
+                sessions.add(new ListeningSession(cursor.getString(0), cursor.getString(1), cursor.getString(2),
+                        cursor.getString(3), cursor.getString(4), cursor.getLong(5), cursor.getLong(6),
+                        cursor.getLong(7), cursor.getLong(8), cursor.getInt(9), cursor.getInt(10),
+                        cursor.getInt(11), cursor.getInt(12) == 1));
+            }
+            return sessions;
         } finally {
             adapter.close();
         }

@@ -146,7 +146,7 @@ public class QueueSection extends HomeSection {
 
     @Override
     protected String getSectionTitle() {
-        return getString(R.string.home_continue_title);
+        return getString(R.string.home_queue_title);
     }
 
     @Override

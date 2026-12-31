@@ -138,6 +138,9 @@ public class PodDBAdapter {
     public static final String TABLE_NAME_QUEUE = "Queue";
     public static final String TABLE_NAME_SIMPLECHAPTERS = "SimpleChapters";
     public static final String TABLE_NAME_FAVORITES = "Favorites";
+    public static final String TABLE_NAME_PERSONAL_QUEUES = "PersonalQueues";
+    public static final String TABLE_NAME_PERSONAL_QUEUE_ITEMS = "PersonalQueueItems";
+    public static final String TABLE_NAME_LISTENING_SESSIONS = "ListeningSessions";
 
     // SQL Statements for creating new tables
     private static final String TABLE_PRIMARY_KEY = KEY_ID
@@ -251,6 +254,23 @@ public class PodDBAdapter {
             + TABLE_NAME_FAVORITES + "(" + KEY_ID + " INTEGER PRIMARY KEY,"
             + KEY_FEEDITEM + " INTEGER," + KEY_FEED + " INTEGER)";
 
+    private static final String CREATE_TABLE_PERSONAL_QUEUES = "CREATE TABLE IF NOT EXISTS "
+            + TABLE_NAME_PERSONAL_QUEUES + " (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,"
+            + " active INTEGER NOT NULL DEFAULT 0, feeds TEXT NOT NULL DEFAULT '', tags TEXT NOT NULL DEFAULT '',"
+            + " filled_feeds TEXT NOT NULL DEFAULT '', filled_until INTEGER NOT NULL DEFAULT 0)";
+
+    private static final String CREATE_TABLE_PERSONAL_QUEUE_ITEMS = "CREATE TABLE IF NOT EXISTS "
+            + TABLE_NAME_PERSONAL_QUEUE_ITEMS + " (id INTEGER PRIMARY KEY AUTOINCREMENT,"
+            + " queue INTEGER NOT NULL, feeditem INTEGER NOT NULL, UNIQUE(queue, feeditem))";
+
+    private static final String CREATE_TABLE_LISTENING_SESSIONS = "CREATE TABLE IF NOT EXISTS "
+            + TABLE_NAME_LISTENING_SESSIONS + " (id INTEGER PRIMARY KEY AUTOINCREMENT, feeditem INTEGER NOT NULL,"
+            + " podcast_title TEXT NOT NULL, podcast_url TEXT NOT NULL, episode_title TEXT NOT NULL,"
+            + " episode_url TEXT NOT NULL, queue_name TEXT NOT NULL, start_time INTEGER NOT NULL,"
+            + " end_time INTEGER NOT NULL, listened_duration INTEGER NOT NULL, content_duration INTEGER NOT NULL,"
+            + " start_position INTEGER NOT NULL, end_position INTEGER NOT NULL, episode_duration INTEGER NOT NULL,"
+            + " finished INTEGER NOT NULL DEFAULT 0)";
+
     /**
      * All the tables in the database
      */
@@ -261,7 +281,10 @@ public class PodDBAdapter {
             TABLE_NAME_DOWNLOAD_LOG,
             TABLE_NAME_QUEUE,
             TABLE_NAME_SIMPLECHAPTERS,
-            TABLE_NAME_FAVORITES
+            TABLE_NAME_FAVORITES,
+            TABLE_NAME_PERSONAL_QUEUES,
+            TABLE_NAME_PERSONAL_QUEUE_ITEMS,
+            TABLE_NAME_LISTENING_SESSIONS
     };
 
     public static final String SELECT_KEY_ITEM_ID = "item_id";
@@ -940,6 +963,7 @@ public class PodDBAdapter {
             db.delete(TABLE_NAME_FEED_MEDIA, KEY_ID + " IN (" + mediaIds + ")", null);
             db.delete(TABLE_NAME_FEED_ITEMS, KEY_ID + " IN (" + itemIds + ")", null);
             db.delete(TABLE_NAME_FAVORITES, KEY_FEEDITEM + " IN (" + itemIds + ")", null);
+            db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, KEY_FEEDITEM + " IN (" + itemIds + ")", null);
             db.setTransactionSuccessful();
         } catch (SQLException e) {
             Log.e(TAG, Log.getStackTraceString(e));
@@ -1099,6 +1123,158 @@ public class PodDBAdapter {
                 + TABLE_NAME_QUEUE + "." + KEY_ID
                 + " LIMIT " + limit;
         return db.rawQuery(query, null);
+    }
+
+    public final Cursor getPersonalQueuesCursor() {
+        return db.rawQuery("SELECT id, name, active, feeds, tags, filled_feeds, filled_until FROM "
+                + TABLE_NAME_PERSONAL_QUEUES + " ORDER BY id", null);
+    }
+
+    public final Cursor getPersonalQueueContentCursor(long queueId, boolean active) {
+        String source = active ? TABLE_NAME_QUEUE : TABLE_NAME_PERSONAL_QUEUE_ITEMS;
+        String condition = active ? "" : " WHERE " + source + ".queue = " + queueId;
+        return db.rawQuery("SELECT " + TABLE_NAME_FEED_ITEMS + ".title FROM " + source
+                + " INNER JOIN " + TABLE_NAME_FEED_ITEMS + " ON " + TABLE_NAME_FEED_ITEMS + ".id = "
+                + source + ".feeditem" + condition + " ORDER BY " + source + ".id", null);
+    }
+
+    public final Cursor getWaitingInPersonalQueuesCursor() {
+        return db.rawQuery("SELECT DISTINCT feeditem FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS, null);
+    }
+
+    public long insertPersonalQueue(String name, boolean active) {
+        ContentValues values = new ContentValues();
+        values.put("name", name);
+        values.put("active", active ? 1 : 0);
+        return db.insert(TABLE_NAME_PERSONAL_QUEUES, null, values);
+    }
+
+    public void updatePersonalQueue(long queueId, String name, String feeds, String tags) {
+        ContentValues values = new ContentValues();
+        values.put("name", name);
+        values.put("feeds", feeds);
+        values.put("tags", tags);
+        db.update(TABLE_NAME_PERSONAL_QUEUES, values, "id = " + queueId, null);
+    }
+
+    public void setPersonalQueueFilled(long queueId, String filledFeeds, long filledUntil) {
+        ContentValues values = new ContentValues();
+        values.put("filled_feeds", filledFeeds);
+        values.put("filled_until", filledUntil);
+        db.update(TABLE_NAME_PERSONAL_QUEUES, values, "id = " + queueId, null);
+    }
+
+    public void deletePersonalQueue(long queueId) {
+        db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "queue = " + queueId, null);
+        db.delete(TABLE_NAME_PERSONAL_QUEUES, "id = " + queueId + " AND active = 0", null);
+    }
+
+    public void addToWaitingPersonalQueue(long queueId, List<FeedItem> items) {
+        db.beginTransactionNonExclusive();
+        try {
+            for (FeedItem item : items) {
+                ContentValues values = new ContentValues();
+                values.put("queue", queueId);
+                values.put("feeditem", item.getId());
+                db.insertWithOnConflict(TABLE_NAME_PERSONAL_QUEUE_ITEMS, null, values,
+                        SQLiteDatabase.CONFLICT_IGNORE);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public void removeFromWaitingPersonalQueues(long itemId) {
+        db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "feeditem = " + itemId, null);
+    }
+
+    public void switchPersonalQueue(long fromQueueId, long toQueueId) {
+        db.beginTransactionNonExclusive();
+        try {
+            db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "queue = " + fromQueueId, null);
+            db.execSQL("INSERT OR IGNORE INTO " + TABLE_NAME_PERSONAL_QUEUE_ITEMS + " (queue, feeditem) SELECT "
+                    + fromQueueId + ", feeditem FROM " + TABLE_NAME_QUEUE + " ORDER BY id");
+            db.delete(TABLE_NAME_QUEUE, null, null);
+            db.execSQL("INSERT INTO " + TABLE_NAME_QUEUE + " (id, feeditem, feed) SELECT "
+                    + TABLE_NAME_PERSONAL_QUEUE_ITEMS + ".id, " + TABLE_NAME_FEED_ITEMS + ".id, "
+                    + TABLE_NAME_FEED_ITEMS + ".feed FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS
+                    + " INNER JOIN " + TABLE_NAME_FEED_ITEMS + " ON " + TABLE_NAME_FEED_ITEMS + ".id = "
+                    + TABLE_NAME_PERSONAL_QUEUE_ITEMS + ".feeditem WHERE queue = " + toQueueId);
+            db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "queue = " + toQueueId, null);
+            db.execSQL("UPDATE " + TABLE_NAME_PERSONAL_QUEUES + " SET active = (id = " + toQueueId + ")");
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public long getNewestFeedItemId() {
+        return DatabaseUtils.longForQuery(db, "SELECT COALESCE(MAX(id), 0) FROM " + TABLE_NAME_FEED_ITEMS, null);
+    }
+
+    public final Cursor getUnplayedItemsForPersonalQueueCursor(String feedIds, long afterItemId,
+                                                                long untilItemId, int limit) {
+        return db.rawQuery(SELECT_FEED_ITEMS_AND_MEDIA
+                + " WHERE " + TABLE_NAME_FEED_ITEMS + ".feed IN (" + feedIds + ")"
+                + " AND " + TABLE_NAME_FEED_ITEMS + ".id > " + afterItemId
+                + " AND " + TABLE_NAME_FEED_ITEMS + ".id <= " + untilItemId
+                + " AND " + TABLE_NAME_FEED_ITEMS + ".read != " + FeedItem.PLAYED
+                + " AND " + TABLE_NAME_FEED_MEDIA + ".id IS NOT NULL"
+                + " ORDER BY " + TABLE_NAME_FEED_ITEMS + ".pubDate DESC LIMIT " + limit, null);
+    }
+
+    public void recordListening(FeedMedia media, String queueName, int fromPosition, int toPosition,
+                                long listenedDuration, long timestamp, long maximumPause) {
+        FeedItem item = media.getItem();
+        long chunkStart = timestamp - listenedDuration;
+        long lastSession = -1;
+        try (Cursor cursor = db.rawQuery("SELECT id, feeditem, end_time FROM " + TABLE_NAME_LISTENING_SESSIONS
+                + " ORDER BY id DESC LIMIT 1", null)) {
+            if (cursor.moveToFirst() && cursor.getLong(1) == item.getId()
+                    && Math.abs(chunkStart - cursor.getLong(2)) <= maximumPause) {
+                lastSession = cursor.getLong(0);
+            }
+        }
+        if (lastSession >= 0) {
+            db.execSQL("UPDATE " + TABLE_NAME_LISTENING_SESSIONS + " SET end_time = " + timestamp
+                    + ", end_position = " + toPosition + ", episode_duration = " + media.getDuration()
+                    + ", listened_duration = listened_duration + " + listenedDuration
+                    + ", content_duration = content_duration + " + (toPosition - fromPosition)
+                    + " WHERE id = " + lastSession);
+            return;
+        }
+        Feed feed = item.getFeed();
+        ContentValues values = new ContentValues();
+        values.put("feeditem", item.getId());
+        values.put("podcast_title", feed == null || feed.getTitle() == null ? "" : feed.getTitle());
+        values.put("podcast_url", feed == null || feed.getDownloadUrl() == null ? "" : feed.getDownloadUrl());
+        values.put("episode_title", item.getTitle() == null ? "" : item.getTitle());
+        values.put("episode_url", media.getDownloadUrl() == null ? "" : media.getDownloadUrl());
+        values.put("queue_name", queueName);
+        values.put("start_time", chunkStart);
+        values.put("end_time", timestamp);
+        values.put("listened_duration", listenedDuration);
+        values.put("content_duration", toPosition - fromPosition);
+        values.put("start_position", fromPosition);
+        values.put("end_position", toPosition);
+        values.put("episode_duration", media.getDuration());
+        db.insert(TABLE_NAME_LISTENING_SESSIONS, null, values);
+    }
+
+    public void markListeningFinished(long itemId) {
+        db.execSQL("UPDATE " + TABLE_NAME_LISTENING_SESSIONS + " SET finished = 1 WHERE id = (SELECT MAX(id) FROM "
+                + TABLE_NAME_LISTENING_SESSIONS + " WHERE feeditem = " + itemId + ")");
+    }
+
+    public void clearListeningSessions() {
+        db.delete(TABLE_NAME_LISTENING_SESSIONS, null, null);
+    }
+
+    public final Cursor getListeningSessionsCursor() {
+        return db.rawQuery("SELECT podcast_title, podcast_url, episode_title, episode_url, queue_name, start_time,"
+                + " end_time, listened_duration, content_duration, start_position, end_position, episode_duration,"
+                + " finished FROM " + TABLE_NAME_LISTENING_SESSIONS + " ORDER BY start_time", null);
     }
 
     public void setFeedItems(int oldState, int newState) {
@@ -1616,6 +1792,16 @@ public class PodDBAdapter {
         public void onUpgrade(final SQLiteDatabase db, final int oldVersion, final int newVersion) {
             Log.w("DBAdapter", "Upgrading from version " + oldVersion + " to " + newVersion + ".");
             DBUpgrader.upgrade(db, oldVersion, newVersion);
+        }
+
+        @Override
+        public void onOpen(final SQLiteDatabase db) {
+            super.onOpen(db);
+            if (!db.isReadOnly()) {
+                db.execSQL(CREATE_TABLE_PERSONAL_QUEUES);
+                db.execSQL(CREATE_TABLE_PERSONAL_QUEUE_ITEMS);
+                db.execSQL(CREATE_TABLE_LISTENING_SESSIONS);
+            }
         }
     }
 }

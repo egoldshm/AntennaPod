@@ -240,6 +240,9 @@
 
     <string-array name="home_section_titles">
         <item>@string/home_continue_title</item>
+        <item>@string/home_personal_queues_title</item>
+        <item>@string/home_queue_title</item>
+        <item>@string/home_recently_played_title</item>
         <item>@string/home_new_title</item>
         <item>@string/home_surprise_title</item>
         <item>@string/home_classics_title</item>
@@ -247,7 +250,10 @@
     </string-array>
 
     <string-array name="home_section_tags">
+        <item>InProgressSection</item>
+        <item>PersonalQueuesSection</item>
         <item>QueueSection</item>
+        <item>RecentlyPlayedSection</item>
         <item>InboxSection</item>
         <item>EpisodesSurpriseSection</item>
         <item>SubscriptionsSection</item>

@@ -51,6 +51,10 @@ public abstract class PlayableUtils {
             if (ended || almostEnded || (skipped && !UserPreferences.shouldSkipKeepEpisode())) {
                 DBWriter.markItemsPlayed(FeedItem.PLAYED, ended || almostEnded, Collections.singletonList(item));
                 DBWriter.removeQueueItem(context, ended, item);
+                DBWriter.removeFromWaitingPersonalQueues(item.getId());
+                if (ended || almostEnded) {
+                    DBWriter.markListeningFinished(item.getId());
+                }
                 // Reload, the feed preferences might have changed since the media was loaded
                 Feed feed = DBReader.getFeed(item.getFeedId(), false, 0, 0);
                 if (feed == null || feed.getPreferences() == null) {

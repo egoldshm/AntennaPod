@@ -26,8 +26,11 @@ import de.danoeh.antennapod.ui.screen.SearchFragment;
 import de.danoeh.antennapod.ui.screen.home.sections.DownloadsSection;
 import de.danoeh.antennapod.ui.screen.home.sections.EchoSection;
 import de.danoeh.antennapod.ui.screen.home.sections.EpisodesSurpriseSection;
+import de.danoeh.antennapod.ui.screen.home.sections.InProgressSection;
 import de.danoeh.antennapod.ui.screen.home.sections.InboxSection;
+import de.danoeh.antennapod.ui.screen.home.sections.PersonalQueuesSection;
 import de.danoeh.antennapod.ui.screen.home.sections.QueueSection;
+import de.danoeh.antennapod.ui.screen.home.sections.RecentlyPlayedSection;
 import de.danoeh.antennapod.ui.screen.home.sections.SubscriptionsSection;
 import de.danoeh.antennapod.ui.screen.home.settingsdialog.HomePreferences;
 import de.danoeh.antennapod.ui.screen.home.settingsdialog.HomeSectionsSettingsDialog;
@@ -104,7 +107,10 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
 
     private int getSectionContainerId(String sectionTag) {
         return switch (sectionTag) {
+            case InProgressSection.TAG -> R.id.home_section_in_progress;
+            case PersonalQueuesSection.TAG -> R.id.home_section_personal_queues;
             case QueueSection.TAG -> R.id.home_section_queue;
+            case RecentlyPlayedSection.TAG -> R.id.home_section_recently_played;
             case InboxSection.TAG -> R.id.home_section_inbox;
             case EpisodesSurpriseSection.TAG -> R.id.home_section_surprise;
             case SubscriptionsSection.TAG -> R.id.home_section_subscriptions;
@@ -115,7 +121,10 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
 
     private Fragment getSection(String tag) {
         return switch (tag) {
+            case InProgressSection.TAG -> new InProgressSection();
+            case PersonalQueuesSection.TAG -> new PersonalQueuesSection();
             case QueueSection.TAG -> new QueueSection();
+            case RecentlyPlayedSection.TAG -> new RecentlyPlayedSection();
             case InboxSection.TAG -> new InboxSection();
             case EpisodesSurpriseSection.TAG -> new EpisodesSurpriseSection();
             case SubscriptionsSection.TAG -> new SubscriptionsSection();

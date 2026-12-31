@@ -6,4 +6,8 @@
         android:icon="@drawable/ic_delete"
         android:title="@string/clear_history_label"
         app:showAsAction="ifRoom"/>
+    <item
+        android:id="@+id/export_listening_log_item"
+        android:title="@string/listening_log_export_label"
+        app:showAsAction="never"/>
 </menu>

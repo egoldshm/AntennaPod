@@ -20,6 +20,9 @@
     <!-- Home sections -->
     <item name="home_section_echo" type="id"/>
     <item name="home_section_queue" type="id"/>
+    <item name="home_section_in_progress" type="id"/>
+    <item name="home_section_personal_queues" type="id"/>
+    <item name="home_section_recently_played" type="id"/>
     <item name="home_section_inbox" type="id"/>
     <item name="home_section_surprise" type="id"/>
     <item name="home_section_subscriptions" type="id"/>

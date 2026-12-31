@@ -34,7 +34,6 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
-import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -96,8 +95,8 @@ public class PersonalQueuesTest {
         onView(withText(R.string.confirm_label)).perform(click());
         Awaitility.await().atMost(10, TimeUnit.SECONDS).until(() -> DBReader.getPersonalQueues().size() == 3);
 
-        onView(allOf(withId(R.id.playButton), isDescendantOfA(allOf(withId(R.id.card),
-                hasDescendant(withText("Relaxed")))))).perform(click());
+        onView(allOf(withId(R.id.card), hasDescendant(withText("Relaxed"))))
+                .perform(EspressoTestUtils.clickChildViewWithId(R.id.playButton));
         Awaitility.await().atMost(30, TimeUnit.SECONDS).until(() -> DBReader.getListeningSessions().size() >= 2);
         assertEquals("Relaxed", DBReader.getListeningSessions().get(0).getQueueName());
         assertEquals("Title 2", DBReader.getListeningSessions().get(0).getPodcastTitle());

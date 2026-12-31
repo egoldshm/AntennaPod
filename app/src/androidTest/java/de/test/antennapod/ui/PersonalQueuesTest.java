@@ -34,10 +34,11 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
-import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.startsWith;
 import static org.junit.Assert.assertEquals;
 
 @RunWith(AndroidJUnit4.class)
@@ -102,12 +103,19 @@ public class PersonalQueuesTest {
         assertEquals("Title 2", DBReader.getListeningSessions().get(0).getPodcastTitle());
         screenshot("4-playing");
 
-        onView(allOf(withText("Relaxed"), isDisplayed())).perform(click());
+        onView(allOf(withId(R.id.card), hasDescendant(withText("Relaxed"))))
+                .check((view, error) -> view.performClick());
         EspressoTestUtils.waitForViewGlobally(withId(R.id.switch_personal_queue), 5000);
+        EspressoTestUtils.waitForViewGlobally(allOf(withText("Relaxed"), isDescendantOfA(withId(R.id.toolbar))), 5000);
         screenshot("5-queue");
         onView(withId(R.id.switch_personal_queue)).perform(click());
-        Thread.sleep(1000);
+        EspressoTestUtils.waitForViewGlobally(withText(startsWith("Study · ")), 5000);
         screenshot("6-switch");
+        onView(withText(startsWith("Study · "))).perform(click());
+        EspressoTestUtils.waitForViewGlobally(allOf(withText("Study"), isDescendantOfA(withId(R.id.toolbar))), 5000);
+        for (FeedItem item : DBReader.getQueue()) {
+            assertEquals("Title 0", item.getFeed().getTitle());
+        }
     }
 
     private void screenshot(String name) throws Exception {

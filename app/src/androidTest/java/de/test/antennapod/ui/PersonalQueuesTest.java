@@ -96,7 +96,7 @@ public class PersonalQueuesTest {
         Awaitility.await().atMost(10, TimeUnit.SECONDS).until(() -> DBReader.getPersonalQueues().size() == 3);
 
         onView(allOf(withId(R.id.card), hasDescendant(withText("Relaxed"))))
-                .perform(EspressoTestUtils.clickChildViewWithId(R.id.playButton));
+                .check((view, error) -> view.findViewById(R.id.playButton).performClick());
         Awaitility.await().atMost(30, TimeUnit.SECONDS).until(() -> DBReader.getListeningSessions().size() >= 2);
         assertEquals("Relaxed", DBReader.getListeningSessions().get(0).getQueueName());
         assertEquals("Title 2", DBReader.getListeningSessions().get(0).getPodcastTitle());

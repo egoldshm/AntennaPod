@@ -8,4 +8,6 @@ adb logcat -d > emulator-output/logcat.txt
 for name in $(adb shell ls /data/local/tmp | tr -d '\r' | grep png); do
     adb pull "/data/local/tmp/$name" emulator-output/
 done
+grep -E "FATAL EXCEPTION|AndroidRuntime" emulator-output/logcat.txt | head -60
+grep -A40 "<failure" -r app/build/outputs/androidTest-results | head -80
 exit $result

@@ -348,8 +348,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
             return true;
         } else if (itemId == R.id.action_search) {
             ((MainActivity) getActivity()).loadChildFragment(
-                    SearchFragment.newInstance(new FeedItemFilter(FeedItemFilter.QUEUED,
-                            FeedItemFilter.INCLUDE_ALL_FEED_STATES)));
+                    SearchFragment.newQueueInstance());
             return true;
         }
         return false;

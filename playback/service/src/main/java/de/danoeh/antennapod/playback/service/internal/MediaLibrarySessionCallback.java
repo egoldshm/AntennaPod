@@ -264,7 +264,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
             }
             SettableFuture<MediaSession.MediaItemsWithStartPosition> future = SettableFuture.create();
             Maybe.fromCallable(() -> {
-                List<FeedItem> results = DBReader.searchFeedItems(0, searchQuery, FeedItemFilter.unfiltered());
+                List<FeedItem> results = DBReader.searchFeedItems(0, searchQuery, FeedItemFilter.unfiltered(), false);
                 for (FeedItem result : results) {
                     if (result.getMedia() != null) {
                         return result.getMedia();
@@ -509,7 +509,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
             @NonNull String query, int page, int pageSize, @Nullable MediaLibraryService.LibraryParams params) {
         SettableFuture<LibraryResult<ImmutableList<MediaItem>>> future = SettableFuture.create();
         Single.fromCallable(() ->
-                        DBReader.searchFeedItems(0, query, FeedItemFilter.unfiltered()))
+                        DBReader.searchFeedItems(0, query, FeedItemFilter.unfiltered(), false))
                 .subscribeOn(Schedulers.io())
                 .subscribe(items -> future.set(LibraryResult.ofItemList(
                                 MediaItemAdapter.fromItemList(context, items), params)),
@@ -526,7 +526,7 @@ public class MediaLibrarySessionCallback implements MediaLibraryService.MediaLib
             session.notifySearchResultChanged(browser, query, 0, params);
             return Futures.immediateFuture(LibraryResult.ofVoid());
         }
-        Single.fromCallable(() -> DBReader.searchFeedItems(0, query, FeedItemFilter.unfiltered()))
+        Single.fromCallable(() -> DBReader.searchFeedItems(0, query, FeedItemFilter.unfiltered(), false))
                 .subscribeOn(Schedulers.io())
                 .subscribe(
                         items -> session.notifySearchResultChanged(browser, query, items.size(), params),

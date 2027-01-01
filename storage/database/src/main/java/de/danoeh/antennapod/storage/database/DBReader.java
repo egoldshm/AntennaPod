@@ -903,11 +903,43 @@ public final class DBReader {
     }
 
     public static synchronized List<FeedItem> searchFeedItems(final long feedId, final String query,
-                                                  FeedItemFilter filter) {
+                                                  FeedItemFilter filter, boolean onlyTitles) {
         PodDBAdapter adapter = PodDBAdapter.getInstance();
         adapter.open();
-        try (FeedItemCursor searchResult = new FeedItemCursor(adapter.searchItems(feedId, query, filter))) {
+        try (FeedItemCursor searchResult = new FeedItemCursor(
+                adapter.searchItems(feedId, query, filter, onlyTitles))) {
             List<FeedItem> items = extractItemlistFromCursor(searchResult);
+            loadFeedDataOfFeedItemList(items);
+            return items;
+        } finally {
+            adapter.close();
+        }
+    }
+
+    @NonNull
+    public static synchronized List<FeedItem> searchAllQueues(@NonNull final String query) {
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (FeedItemCursor cursor = new FeedItemCursor(adapter.searchAllQueues(query))) {
+            List<FeedItem> items = extractItemlistFromCursor(cursor);
+            loadFeedDataOfFeedItemList(items);
+            return items;
+        } finally {
+            adapter.close();
+        }
+    }
+
+    @NonNull
+    public static synchronized List<FeedItem> searchQueue(@NonNull final String query, final long queueId) {
+        boolean waiting = false;
+        for (PersonalQueue queue : getPersonalQueues()) {
+            waiting |= queue.getId() == queueId && !queue.isActive();
+        }
+        PodDBAdapter adapter = PodDBAdapter.getInstance();
+        adapter.open();
+        try (FeedItemCursor cursor = new FeedItemCursor(waiting
+                ? adapter.searchWaitingPersonalQueue(query, queueId) : adapter.searchActiveQueue(query))) {
+            List<FeedItem> items = extractItemlistFromCursor(cursor);
             loadFeedDataOfFeedItemList(items);
             return items;
         } finally {

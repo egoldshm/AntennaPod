@@ -3,6 +3,7 @@ package de.danoeh.antennapod.storage.database;
 import android.content.Context;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
+import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.ListeningSession;
@@ -98,6 +99,24 @@ public class PersonalQueueTest {
         assertEquals(4, DBReader.getQueue().size());
         DBWriter.fillPersonalQueues(context).get();
         assertEquals(4, DBReader.getQueue().size());
+    }
+
+    @Test
+    public void testSearchCanBeLimitedToTitlesAndQueues() throws Exception {
+        Feed feed = saveFeed("lesson", 4);
+        feed.getItems().get(2).setDescriptionIfLonger("Mentions lesson0 in the description");
+        DBWriter.setFeedItem(feed.getItems().get(2), false).get();
+        assertEquals(2, DBReader.searchFeedItems(0, "lesson0", FeedItemFilter.unfiltered(), false).size());
+        assertEquals(1, DBReader.searchFeedItems(0, "lesson0", FeedItemFilter.unfiltered(), true).size());
+
+        PersonalQueue waiting = saveQueue("Waiting", Collections.emptySet());
+        DBWriter.addQueueItem(context, feed.getItems().get(0)).get();
+        DBWriter.addToPersonalQueue(context, waiting, feed.getItems().get(1)).get();
+        assertEquals("lesson0", DBReader.searchQueue("lesson", 0).get(0).getTitle());
+        assertEquals(1, DBReader.searchQueue("lesson", find("").getId()).size());
+        assertEquals("lesson1", DBReader.searchQueue("lesson", waiting.getId()).get(0).getTitle());
+        assertEquals(2, DBReader.searchAllQueues("lesson").size());
+        assertEquals(0, DBReader.searchAllQueues("lesson3").size());
     }
 
     @Test

@@ -24,14 +24,22 @@
 
     </com.google.android.material.appbar.AppBarLayout>
 
-    <com.google.android.material.chip.ChipGroup
-        android:id="@+id/filter_chips"
-        android:layout_width="wrap_content"
+    <HorizontalScrollView
+        android:id="@+id/scope_scroll_view"
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_below="@id/appbar"
-        android:layout_marginLeft="10dp"
-        android:layout_marginRight="0dp"
-        android:visibility="gone" />
+        android:paddingHorizontal="12dp"
+        android:clipToPadding="false"
+        android:scrollbars="none">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/filter_chips"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:singleLine="true" />
+
+    </HorizontalScrollView>
 
     <ProgressBar
         android:id="@+id/progressBar"
@@ -46,7 +54,7 @@
         android:id="@+id/recyclerViewFeeds"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_below="@id/filter_chips"
+        android:layout_below="@id/scope_scroll_view"
         android:paddingLeft="12dp"
         android:paddingRight="12dp"
         android:clipToPadding="false" />
@@ -59,6 +67,21 @@
         android:layout_marginTop="-4dp"
         android:paddingTop="12dp"
         android:paddingHorizontal="@dimen/additional_horizontal_spacing" />
+
+    <GridView
+        android:id="@+id/podcastList"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:layout_below="@id/scope_scroll_view"
+        android:clipToPadding="false"
+        android:columnWidth="400dp"
+        android:gravity="center"
+        android:horizontalSpacing="8dp"
+        android:numColumns="auto_fit"
+        android:paddingVertical="@dimen/list_vertical_padding"
+        android:stretchMode="columnWidth"
+        android:verticalSpacing="8dp"
+        android:visibility="gone" />
 
     <de.danoeh.antennapod.ui.view.FloatingSelectMenu
         android:id="@+id/floatingSelectMenu"

@@ -10,6 +10,7 @@ import android.view.LayoutInflater;
 import android.view.MenuItem;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.GridView;
 import android.widget.ProgressBar;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,6 +22,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
@@ -37,11 +39,15 @@ import de.danoeh.antennapod.ui.episodeslist.EpisodeMultiSelectActionHandler;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
+import de.danoeh.antennapod.model.feed.PersonalQueue;
 import de.danoeh.antennapod.ui.episodeslist.FeedItemMenuHandler;
 import de.danoeh.antennapod.net.discovery.CombinedSearcher;
+import de.danoeh.antennapod.net.discovery.PodcastSearchResult;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.ui.appstartintent.OnlineFeedviewActivityStarter;
-import de.danoeh.antennapod.ui.discovery.OnlineSearchFragment;
+import de.danoeh.antennapod.ui.discovery.OnlineSearchAdapter;
+import de.danoeh.antennapod.ui.screen.feed.FeedItemlistFragment;
+import de.danoeh.antennapod.ui.screen.queue.PersonalQueueDialogs;
 import de.danoeh.antennapod.ui.common.EmptyViewHandler;
 import de.danoeh.antennapod.ui.episodeslist.EpisodeItemListRecyclerView;
 import de.danoeh.antennapod.ui.view.FloatingSelectMenu;
@@ -50,13 +56,17 @@ import de.danoeh.antennapod.ui.episodeslist.EpisodeItemViewHolder;
 import io.reactivex.rxjava3.core.Observable;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
+import io.reactivex.rxjava3.functions.Consumer;
 import io.reactivex.rxjava3.schedulers.Schedulers;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import de.danoeh.antennapod.ui.screen.subscriptions.FeedMenuHandler;
 import de.danoeh.antennapod.event.FeedListUpdateEvent;
 
@@ -69,10 +79,23 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     private static final String ARG_QUERY = "query";
     private static final String ARG_FEED = "feed";
     private static final String ARG_FEED_NAME = "feedName";
-    private static final String ARG_FILTER = "filter";
+    private static final String ARG_SCOPE = "scope";
+    private static final String ARG_QUEUE = "queue";
+    private static final long QUEUE_ACTIVE = 0;
+    private static final long QUEUE_ALL = -1;
     private static final int SEARCH_DEBOUNCE_INTERVAL = 1500;
 
+    private enum Scope {
+        FEED, ARCHIVE, ALL, PODCASTS, EPISODES, QUEUES, ONLINE
+    }
+
+    private final Map<Scope, Chip> scopeChips = new EnumMap<>(Scope.class);
     private EpisodeItemListAdapter adapter;
+    private OnlineSearchAdapter podcastResults;
+    private GridView podcastList;
+    private RecyclerView recyclerViewFeeds;
+    private List<Feed> ownPodcasts = Collections.emptyList();
+    private Disposable disposableQueues;
     private HorizontalFeedListAdapter adapterFeeds;
     private Disposable disposableFeeds;
     private Disposable disposableEpisodes;
@@ -95,7 +118,6 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         SearchFragment fragment = new SearchFragment();
         Bundle args = new Bundle();
         args.putLong(ARG_FEED, 0);
-        args.putSerializable(ARG_FILTER, FeedItemFilter.unfiltered());
         fragment.setArguments(args);
         return fragment;
     }
@@ -116,12 +138,25 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         SearchFragment fragment = newInstance();
         fragment.getArguments().putLong(ARG_FEED, feed);
         fragment.getArguments().putString(ARG_FEED_NAME, feedTitle);
+        fragment.getArguments().putString(ARG_SCOPE, Scope.FEED.name());
         return fragment;
     }
 
-    public static SearchFragment newInstance(FeedItemFilter filter) {
+    public static SearchFragment newQueueInstance() {
         SearchFragment fragment = newInstance();
-        fragment.getArguments().putSerializable(ARG_FILTER, filter);
+        fragment.getArguments().putString(ARG_SCOPE, Scope.QUEUES.name());
+        return fragment;
+    }
+
+    public static SearchFragment newArchiveInstance() {
+        SearchFragment fragment = newInstance();
+        fragment.getArguments().putString(ARG_SCOPE, Scope.ARCHIVE.name());
+        return fragment;
+    }
+
+    public static SearchFragment newOnlineInstance(String query) {
+        SearchFragment fragment = newInstance(query);
+        fragment.getArguments().putString(ARG_SCOPE, Scope.ONLINE.name());
         return fragment;
     }
 
@@ -139,6 +174,9 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         }
         if (disposableEpisodes != null) {
             disposableEpisodes.dispose();
+        }
+        if (disposableQueues != null) {
+            disposableQueues.dispose();
         }
     }
 
@@ -174,7 +212,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         recyclerView.setAdapter(adapter);
         recyclerView.addOnScrollListener(new LiftOnScrollListener(layout.findViewById(R.id.appbar)));
 
-        RecyclerView recyclerViewFeeds = layout.findViewById(R.id.recyclerViewFeeds);
+        recyclerViewFeeds = layout.findViewById(R.id.recyclerViewFeeds);
         LinearLayoutManager layoutManagerFeeds = new LinearLayoutManager(getActivity());
         layoutManagerFeeds.setOrientation(RecyclerView.HORIZONTAL);
         recyclerViewFeeds.setLayoutManager(layoutManagerFeeds);
@@ -203,10 +241,12 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         EventBus.getDefault().register(this);
 
         chipGroup = layout.findViewById(R.id.filter_chips);
-        updateChipVisibility();
-        if (getArguments().getString(ARG_QUERY, null) != null) {
-            search();
-        }
+        podcastList = layout.findViewById(R.id.podcastList);
+        podcastResults = new OnlineSearchAdapter(getActivity(), new ArrayList<>());
+        podcastList.setAdapter(podcastResults);
+        podcastList.setOnItemClickListener((parent, view, position, id) -> onPodcastClicked(position));
+        setupScopeChips();
+        search(true);
         searchView.setOnQueryTextFocusChangeListener((view, hasFocus) -> {
             if (hasFocus && !isOtherViewInFoucus) {
                 Keyboard.show(getContext(), view.findFocus());
@@ -240,6 +280,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     public void onDestroyView() {
         super.onDestroyView();
         EventBus.getDefault().unregister(this);
+        automaticSearchDebouncer.removeCallbacksAndMessages(null);
         adapter.endSelectMode();
     }
 
@@ -258,7 +299,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
             @Override
             public boolean onQueryTextSubmit(String s) {
                 searchView.clearFocus();
-                searchWithProgressBar();
+                search(true);
                 return true;
             }
 
@@ -267,10 +308,10 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
                 automaticSearchDebouncer.removeCallbacksAndMessages(null);
                 if (s.isEmpty() || s.endsWith(" ") || (lastQueryChange != 0
                         && System.currentTimeMillis() > lastQueryChange + SEARCH_DEBOUNCE_INTERVAL)) {
-                    search();
+                    search(false);
                 } else {
                     automaticSearchDebouncer.postDelayed(() -> {
-                        search();
+                        search(false);
                         lastQueryChange = 0; // Don't search instantly with first symbol after some pause
                     }, SEARCH_DEBOUNCE_INTERVAL / 2);
                 }
@@ -313,20 +354,20 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onFeedListChanged(FeedListUpdateEvent event) {
-        search();
+        search(false);
     }
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onEventMainThread(FeedItemEvent event) {
         Log.d(TAG, "onEventMainThread() called with: " + "event = [" + event + "]");
         if (event.unreadStatusChanged && event.items.isEmpty()) {
-            search();
+            search(false);
             return;
         }
         if (results == null) {
             return;
         } else if (adapter == null) {
-            search();
+            search(false);
             return;
         }
         for (int i = 0, size = event.items.size(); i < size; i++) {
@@ -368,120 +409,230 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
 
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onPlayerStatusChanged(PlayerStatusEvent event) {
-        search();
+        search(false);
     }
 
-    private void searchWithProgressBar() {
-        progressBar.setVisibility(View.VISIBLE);
-        emptyViewHandler.hide();
-        search();
+    private Scope getScope() {
+        return Scope.valueOf(getArguments().getString(ARG_SCOPE, Scope.ALL.name()));
     }
 
-    private void updateChipVisibility() {
-        chipGroup.removeAllViews();
-        FeedItemFilter filter = (FeedItemFilter) getArguments().getSerializable(ARG_FILTER);
-        if (filter != null && filter.showQueued) {
-            addChip(getString(R.string.queue_label), v -> {
-                getArguments().putSerializable(ARG_FILTER, filter.without(FeedItemFilter.QUEUED));
-                searchWithProgressBar();
-            });
-        }
-        if (filter != null && filter.includeArchived && !filter.includeSubscribed && !filter.includeNotSubscribed) {
-            addChip(getString(R.string.archive_feed_label_noun), v -> {
-                getArguments().putSerializable(ARG_FILTER, filter.without(FeedItemFilter.INCLUDE_ARCHIVED));
-                searchWithProgressBar();
-            });
-        }
+    private void setupScopeChips() {
         if (getArguments().getLong(ARG_FEED, 0) != 0) {
-            addChip(getArguments().getString(ARG_FEED_NAME, ""), v -> {
-                getArguments().putLong(ARG_FEED, 0);
-                searchWithProgressBar();
+            addScopeChip(Scope.FEED, getArguments().getString(ARG_FEED_NAME, ""));
+        }
+        if (getScope() == Scope.ARCHIVE) {
+            addScopeChip(Scope.ARCHIVE, getString(R.string.archive_feed_label_noun));
+        }
+        addScopeChip(Scope.ALL, getString(R.string.search_scope_all));
+        addScopeChip(Scope.PODCASTS, getString(R.string.search_scope_podcasts));
+        addScopeChip(Scope.EPISODES, getString(R.string.search_scope_episodes));
+        addScopeChip(Scope.QUEUES, getString(R.string.search_scope_queues));
+        addScopeChip(Scope.ONLINE, getString(R.string.search_scope_online));
+        updateScopeChips();
+        if (getScope() == Scope.QUEUES) {
+            loadQueues(queues -> {
+                for (PersonalQueue queue : queues) {
+                    if (queue.isActive() && getArguments().getLong(ARG_QUEUE, QUEUE_ACTIVE) == QUEUE_ACTIVE) {
+                        scopeChips.get(Scope.QUEUES).setText(PersonalQueueDialogs.getDisplayName(
+                                requireContext(), queue));
+                    }
+                }
             });
         }
-        chipGroup.setVisibility(chipGroup.getChildCount() > 0 ? View.VISIBLE : View.GONE);
     }
 
-    private void addChip(String text, View.OnClickListener closeListener) {
+    private void addScopeChip(Scope scope, String text) {
         Chip chip = (Chip) getLayoutInflater().inflate(R.layout.item_tag_chip, chipGroup, false);
+        chip.setId(View.generateViewId());
         chip.setText(text);
-        chip.setCheckable(false);
-        chip.setCloseIconVisible(true);
-        chip.setOnCloseIconClickListener(closeListener);
+        chip.setOnClickListener(v -> {
+            updateScopeChips();
+            if (scope == Scope.QUEUES) {
+                chooseQueue();
+            } else {
+                selectScope(scope);
+            }
+        });
         chipGroup.addView(chip);
+        scopeChips.put(scope, chip);
     }
 
-    private void search() {
+    private void updateScopeChips() {
+        for (Map.Entry<Scope, Chip> entry : scopeChips.entrySet()) {
+            entry.getValue().setChecked(entry.getKey() == getScope());
+        }
+    }
+
+    private void selectScope(Scope scope) {
+        if (adapter.inActionMode()) {
+            adapter.endSelectMode();
+        }
+        getArguments().putString(ARG_SCOPE, scope.name());
+        updateScopeChips();
+        if (scope != Scope.QUEUES) {
+            scopeChips.get(Scope.QUEUES).setText(R.string.search_scope_queues);
+        }
+        adapterFeeds.updateData(Collections.emptyList());
+        showEpisodes(Collections.emptyList());
+        podcastResults.clear();
+        search(true);
+    }
+
+    private void loadQueues(Consumer<List<PersonalQueue>> callback) {
+        if (disposableQueues != null) {
+            disposableQueues.dispose();
+        }
+        disposableQueues = Observable.fromCallable(DBReader::getPersonalQueues)
+                .subscribeOn(Schedulers.computation())
+                .observeOn(AndroidSchedulers.mainThread())
+                .subscribe(callback, error -> Log.e(TAG, Log.getStackTraceString(error)));
+    }
+
+    private void chooseQueue() {
+        loadQueues(queues -> {
+            if (queues.size() <= 1) {
+                selectQueue(QUEUE_ACTIVE, getString(R.string.queue_label));
+                return;
+            }
+            String[] names = new String[queues.size() + 1];
+            names[0] = getString(R.string.search_all_queues);
+            for (int i = 0; i < queues.size(); i++) {
+                names[i + 1] = PersonalQueueDialogs.getDisplayName(requireContext(), queues.get(i));
+            }
+            new MaterialAlertDialogBuilder(requireContext())
+                    .setTitle(R.string.search_choose_queue)
+                    .setItems(names, (dialog, which) ->
+                            selectQueue(which == 0 ? QUEUE_ALL : queues.get(which - 1).getId(), names[which]))
+                    .setNegativeButton(R.string.cancel_label, null)
+                    .show();
+        });
+    }
+
+    private void selectQueue(long queueId, String name) {
+        getArguments().putLong(ARG_QUEUE, queueId);
+        scopeChips.get(Scope.QUEUES).setText(name);
+        selectScope(Scope.QUEUES);
+    }
+
+    private void showEpisodes(List<FeedItem> items) {
+        results = new ArrayList<>(items);
+        adapter.updateItems(results);
+    }
+
+    private void search(boolean startedByUser) {
+        final Scope scope = getScope();
+        if (scope == Scope.ONLINE && !startedByUser) {
+            return;
+        }
         if (disposableFeeds != null) {
             disposableFeeds.dispose();
         }
         if (disposableEpisodes != null) {
             disposableEpisodes.dispose();
         }
-        long feed = getArguments().getLong(ARG_FEED, 0);
-        FeedItemFilter filter = (FeedItemFilter) getArguments().getSerializable(ARG_FILTER);
-        if (filter == null) {
-            filter = FeedItemFilter.unfiltered();
-        }
-        for (String value : filter.getValues()) {
-            if (!value.isEmpty()
-                    && !value.equals(FeedItemFilter.QUEUED)
-                    && !value.equals(FeedItemFilter.INCLUDE_ARCHIVED)
-                    && !value.equals(FeedItemFilter.INCLUDE_SUBSCRIBED)
-                    && !value.equals(FeedItemFilter.INCLUDE_NOT_SUBSCRIBED)) {
-                throw new IllegalArgumentException("SearchFragment does not support filter: " + value);
-            }
-        }
-        final FeedItemFilter activeFilter = filter;
-        boolean hasEpisodeFilter = activeFilter.showQueued || activeFilter.showPlayed || activeFilter.showUnplayed
-                || activeFilter.showNew || activeFilter.showDownloaded || activeFilter.showIsFavorite
-                || activeFilter.showInHistory || activeFilter.showPaused;
-        boolean isSearchingFeed = feed != 0;
-        updateChipVisibility();
+        boolean showPodcastList = scope == Scope.PODCASTS || scope == Scope.ONLINE;
+        podcastList.setVisibility(showPodcastList ? View.VISIBLE : View.GONE);
+        recyclerViewFeeds.setVisibility(scope == Scope.ALL || scope == Scope.ARCHIVE ? View.VISIBLE : View.GONE);
         adapterFeeds.setEndButton(R.string.search_online,
-                (isSearchingFeed || hasEpisodeFilter) ? null : this::searchOnline);
+                scope == Scope.ALL ? () -> selectScope(Scope.ONLINE) : null);
 
-        String query = searchView.getQuery().toString();
+        String query = searchView.getQuery().toString().trim();
         if (query.isEmpty()) {
-            emptyViewHandler.setTitle(R.string.type_to_search);
+            progressBar.setVisibility(View.GONE);
+            adapterFeeds.updateData(Collections.emptyList());
+            podcastResults.clear();
+            showEpisodes(Collections.emptyList());
+            emptyViewHandler.setTitle(scope == Scope.ONLINE
+                    ? R.string.search_online_hint : R.string.type_to_search);
             return;
         }
-        if (feed != 0 || hasEpisodeFilter) {
-            // Search within a feed or with episode-level filters: don't show subscription results
-            adapterFeeds.updateData(Collections.emptyList());
-        } else {
-            disposableFeeds = Observable.fromCallable(() -> DBReader.searchFeeds(query, activeFilter))
+        if (startedByUser) {
+            progressBar.setVisibility(View.VISIBLE);
+            emptyViewHandler.hide();
+        }
+        if (scope == Scope.ONLINE) {
+            searchOnline(query);
+            return;
+        }
+        final FeedItemFilter filter = scope == Scope.ARCHIVE
+                ? new FeedItemFilter(FeedItemFilter.INCLUDE_ARCHIVED) : FeedItemFilter.unfiltered();
+        if (scope == Scope.ALL || scope == Scope.ARCHIVE || scope == Scope.PODCASTS) {
+            disposableFeeds = Observable.fromCallable(() -> DBReader.searchFeeds(query, filter))
                     .subscribeOn(Schedulers.computation())
                     .observeOn(AndroidSchedulers.mainThread())
-                    .subscribe(results -> {
-                        progressBar.setVisibility(View.GONE);
-                        adapterFeeds.updateData(results);
-                        emptyViewHandler.setTitle(getString(R.string.no_results_for_query, query));
+                    .subscribe(feeds -> {
+                        if (scope == Scope.PODCASTS) {
+                            showOwnPodcasts(feeds, query);
+                        } else {
+                            adapterFeeds.updateData(feeds);
+                        }
                     }, error -> Log.e(TAG, Log.getStackTraceString(error)));
         }
-        disposableEpisodes = Observable.fromCallable(() -> DBReader.searchFeedItems(feed, query, activeFilter))
+        if (scope == Scope.PODCASTS) {
+            return;
+        }
+        final long feed = scope == Scope.FEED ? getArguments().getLong(ARG_FEED, 0) : 0;
+        final long queue = getArguments().getLong(ARG_QUEUE, QUEUE_ACTIVE);
+        disposableEpisodes = Observable.fromCallable(() -> {
+            if (scope != Scope.QUEUES) {
+                return DBReader.searchFeedItems(feed, query, filter, scope == Scope.EPISODES);
+            }
+            return queue == QUEUE_ALL ? DBReader.searchAllQueues(query) : DBReader.searchQueue(query, queue);
+        })
                 .subscribeOn(Schedulers.computation())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(results -> {
+                .subscribe(items -> {
                     progressBar.setVisibility(View.GONE);
-                    this.results = results;
-                    adapter.updateItems(results);
-                    emptyViewHandler.setTitle(getString(R.string.no_results_for_query, searchView.getQuery()));
+                    emptyViewHandler.setTitle(getString(R.string.no_results_for_query, query));
+                    showEpisodes(items);
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 
-    private void searchOnline() {
-        if (adapter != null && adapter.inActionMode()) {
-            adapter.endSelectMode();
+    private void showOwnPodcasts(List<Feed> feeds, String query) {
+        ownPodcasts = feeds;
+        List<PodcastSearchResult> podcasts = new ArrayList<>();
+        for (Feed feed : feeds) {
+            podcasts.add(new PodcastSearchResult(feed.getTitle(), feed.getImageUrl(), null, feed.getAuthor()));
         }
+        showPodcasts(podcasts, getString(R.string.no_results_for_query, query));
+    }
+
+    private void showPodcasts(List<PodcastSearchResult> podcasts, String emptyText) {
+        progressBar.setVisibility(View.GONE);
+        podcastResults.clear();
+        podcastResults.addAll(podcasts);
+        emptyViewHandler.setTitle(emptyText);
+        emptyViewHandler.updateVisibility();
+        if (!podcasts.isEmpty()) {
+            emptyViewHandler.hide();
+        }
+    }
+
+    private void searchOnline(String query) {
         searchView.clearFocus();
         Keyboard.hide(getActivity());
-        String query = searchView.getQuery().toString();
         if (query.matches("http[s]?://.*")) {
+            progressBar.setVisibility(View.GONE);
             startActivity(new OnlineFeedviewActivityStarter(getContext(), query).getIntent());
             return;
         }
-        ((MainActivity) getActivity()).loadChildFragment(
-                OnlineSearchFragment.newInstance(CombinedSearcher.class, query));
+        podcastResults.clear();
+        disposableFeeds = new CombinedSearcher().search(query).subscribe(
+                podcasts -> showPodcasts(podcasts, getString(R.string.no_results_for_query, query)),
+                error -> {
+                    Log.e(TAG, Log.getStackTraceString(error));
+                    showPodcasts(Collections.emptyList(), String.valueOf(error.getLocalizedMessage()));
+                });
+    }
+
+    private void onPodcastClicked(int position) {
+        if (getScope() == Scope.ONLINE) {
+            startActivity(new OnlineFeedviewActivityStarter(getContext(),
+                    podcastResults.getItem(position).feedUrl).getIntent());
+        } else {
+            ((MainActivity) getActivity()).loadChildFragment(
+                    FeedItemlistFragment.newInstance(ownPodcasts.get(position).getId()));
+        }
     }
 
     @Override

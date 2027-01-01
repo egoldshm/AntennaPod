@@ -667,6 +667,14 @@
     <string name="type_to_search">Type a query to search</string>
     <string name="search_label">Search</string>
     <string name="no_results_for_query">No results were found for \"%1$s\"</string>
+    <string name="search_scope_all">All mine</string>
+    <string name="search_scope_podcasts">My podcasts</string>
+    <string name="search_scope_episodes">Episode names</string>
+    <string name="search_scope_queues">Queues</string>
+    <string name="search_scope_online">Internet</string>
+    <string name="search_choose_queue">Search in queue</string>
+    <string name="search_all_queues">All queues</string>
+    <string name="search_online_hint">Type a podcast name and press search to look on the internet</string>
     <string name="search_online">Search online</string>
 
     <!-- Synchronization -->

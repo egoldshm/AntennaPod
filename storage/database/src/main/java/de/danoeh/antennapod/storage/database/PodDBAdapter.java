@@ -1630,7 +1630,31 @@ public class PodDBAdapter {
      *
      * @return A cursor with all search results in SEL_FI_EXTRA selection.
      */
-    public Cursor searchItems(long feedID, String searchQuery, FeedItemFilter filter) {
+    public Cursor searchItems(long feedID, String searchQuery, FeedItemFilter filter, boolean onlyTitles) {
+        return searchItems(feedID, searchQuery, filter, onlyTitles, "");
+    }
+
+    public Cursor searchActiveQueue(String searchQuery) {
+        return searchItemsInQueue(searchQuery, "SELECT feeditem FROM " + TABLE_NAME_QUEUE);
+    }
+
+    public Cursor searchWaitingPersonalQueue(String searchQuery, long queueId) {
+        return searchItemsInQueue(searchQuery, "SELECT feeditem FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS
+                + " WHERE queue = " + queueId);
+    }
+
+    public Cursor searchAllQueues(String searchQuery) {
+        return searchItemsInQueue(searchQuery, "SELECT feeditem FROM " + TABLE_NAME_QUEUE
+                + " UNION SELECT feeditem FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS);
+    }
+
+    private Cursor searchItemsInQueue(String searchQuery, String queueItemIds) {
+        return searchItems(0, searchQuery, new FeedItemFilter(FeedItemFilter.INCLUDE_ALL_FEED_STATES), false,
+                " AND " + TABLE_NAME_FEED_ITEMS + "." + KEY_ID + " IN (" + queueItemIds + ")");
+    }
+
+    private Cursor searchItems(long feedID, String searchQuery, FeedItemFilter filter, boolean onlyTitles,
+                               String additionalCondition) {
         final String[] queryWords = prepareSearchQuery(searchQuery);
 
         String queryFeedId;
@@ -1650,16 +1674,15 @@ public class PodDBAdapter {
         if (!filterQuery.isEmpty()) {
             queryStart += " AND " + filterQuery;
         }
-        queryStart += " AND (";
+        queryStart += additionalCondition + " AND (";
         StringBuilder sb = new StringBuilder(queryStart);
 
         for (int i = 0; i < queryWords.length; i++) {
-            sb
-                    .append("(")
-                    .append(KEY_DESCRIPTION + " LIKE '%").append(queryWords[i])
-                    .append("%' OR ")
-                    .append(KEY_TITLE).append(" LIKE '%").append(queryWords[i])
-                    .append("%') ");
+            sb.append("(");
+            if (!onlyTitles) {
+                sb.append(KEY_DESCRIPTION + " LIKE '%").append(queryWords[i]).append("%' OR ");
+            }
+            sb.append(KEY_TITLE).append(" LIKE '%").append(queryWords[i]).append("%') ");
 
             if (i != queryWords.length - 1) {
                 sb.append("AND ");

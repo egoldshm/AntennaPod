@@ -39,7 +39,6 @@ import de.danoeh.antennapod.storage.database.FeedDatabaseWriter;
 import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.databinding.AddfeedBinding;
 import de.danoeh.antennapod.ui.common.databinding.EditTextDialogBinding;
-import de.danoeh.antennapod.net.discovery.CombinedSearcher;
 import de.danoeh.antennapod.net.discovery.FyydPodcastSearcher;
 import de.danoeh.antennapod.net.discovery.ItunesPodcastSearcher;
 import de.danoeh.antennapod.net.discovery.PodcastIndexPodcastSearcher;
@@ -206,7 +205,7 @@ public class AddFeedFragment extends Fragment {
             addUrl(query);
             return;
         }
-        activity.loadChildFragment(OnlineSearchFragment.newInstance(CombinedSearcher.class, query));
+        activity.loadChildFragment(SearchFragment.newOnlineInstance(query));
         viewBinding.combinedFeedSearchEditText.post(() -> viewBinding.combinedFeedSearchEditText.setText(""));
     }
 

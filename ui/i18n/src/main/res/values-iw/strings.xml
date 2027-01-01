@@ -490,6 +490,14 @@
     <string name="type_to_search">נא להקליד שאילתה כדי לחפש</string>
     <string name="search_label">חיפוש</string>
     <string name="no_results_for_query">לא נמצאו תוצאות עבור „%1$s”</string>
+    <string name="search_scope_all">הכול אצלי</string>
+    <string name="search_scope_podcasts">ההסכתים שלי</string>
+    <string name="search_scope_episodes">שמות פרקים</string>
+    <string name="search_scope_queues">תורים</string>
+    <string name="search_scope_online">באינטרנט</string>
+    <string name="search_choose_queue">באיזה תור לחפש?</string>
+    <string name="search_all_queues">כל התורים</string>
+    <string name="search_online_hint">נא להקליד שם של הסכת וללחוץ על חיפוש כדי לחפש באינטרנט</string>
     <string name="search_online">חיפוש מקוון</string>
     <!--Synchronization-->
   <string name="sync_status_started">הסנכרון החל</string>

@@ -232,6 +232,7 @@ public final class DBReader {
                 PersonalQueue queue = new PersonalQueue(cursor.getLong(0), cursor.getString(1),
                         cursor.getInt(2) == 1, parseIds(cursor.getString(3)), tags);
                 queue.setOldestFirst(cursor.getInt(7) == 1);
+                queue.setEpisodeLimit(cursor.getInt(8));
                 queues.add(queue);
             }
         }

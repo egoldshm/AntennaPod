@@ -37,6 +37,7 @@ import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.FeedMedia;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
+import de.danoeh.antennapod.model.feed.PersonalQueue;
 import de.danoeh.antennapod.model.download.DownloadResult;
 import de.danoeh.antennapod.model.feed.SortOrder;
 import de.danoeh.antennapod.storage.database.mapper.FeedItemFilterQuery;
@@ -143,7 +144,7 @@ public class PodDBAdapter {
     public static final String TABLE_NAME_PERSONAL_QUEUE_OFFERED = "PersonalQueueOffered";
     public static final String TABLE_NAME_LISTENING_SESSIONS = "ListeningSessions";
     private static final String TABLE_NAME_PERSONAL_SCHEMA = "PersonalSchema";
-    private static final int PERSONAL_SCHEMA_VERSION = 2;
+    private static final int PERSONAL_SCHEMA_VERSION = 3;
 
     // SQL Statements for creating new tables
     private static final String TABLE_PRIMARY_KEY = KEY_ID
@@ -1132,7 +1133,7 @@ public class PodDBAdapter {
 
     public final Cursor getPersonalQueuesCursor() {
         return db.rawQuery("SELECT id, name, active, feeds, tags, filled_feeds, filled_until,"
-                + " oldest_first FROM "
+                + " oldest_first, episode_limit FROM "
                 + TABLE_NAME_PERSONAL_QUEUES + " ORDER BY id", null);
     }
 
@@ -1156,9 +1157,11 @@ public class PodDBAdapter {
         return db.insert(TABLE_NAME_PERSONAL_QUEUES, null, values);
     }
 
-    public void updatePersonalQueue(long queueId, String name, String feeds, String tags, boolean oldestFirst) {
+    public void updatePersonalQueue(long queueId, String name, String feeds, String tags, boolean oldestFirst,
+                                    int episodeLimit) {
         ContentValues values = new ContentValues();
         values.put("oldest_first", oldestFirst ? 1 : 0);
+        values.put("episode_limit", episodeLimit);
         values.put("name", name);
         values.put("feeds", feeds);
         values.put("tags", tags);
@@ -1925,21 +1928,26 @@ public class PodDBAdapter {
             }
             db.beginTransaction();
             try {
+                if (version < 2) {
+                    db.execSQL("ALTER TABLE " + TABLE_NAME_PERSONAL_QUEUES
+                            + " ADD COLUMN oldest_first INTEGER NOT NULL DEFAULT 0");
+                    db.execSQL("CREATE TABLE " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
+                            + " (queue INTEGER NOT NULL, feeditem INTEGER NOT NULL, PRIMARY KEY(queue, feeditem))");
+                    String fromFilledFeed = " INNER JOIN " + TABLE_NAME_FEED_ITEMS + " ON " + TABLE_NAME_FEED_ITEMS
+                            + ".id = content.feeditem WHERE ',' || queues.filled_feeds || ',' LIKE '%,' || "
+                            + TABLE_NAME_FEED_ITEMS + ".feed || ',%'";
+                    db.execSQL("INSERT OR IGNORE INTO " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
+                            + " SELECT queues.id, content.feeditem FROM " + TABLE_NAME_PERSONAL_QUEUES + " AS queues"
+                            + " INNER JOIN " + TABLE_NAME_PERSONAL_QUEUE_ITEMS + " AS content"
+                            + " ON content.queue = queues.id" + fromFilledFeed);
+                    db.execSQL("INSERT OR IGNORE INTO " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
+                            + " SELECT queues.id, content.feeditem FROM " + TABLE_NAME_PERSONAL_QUEUES + " AS queues"
+                            + " INNER JOIN " + TABLE_NAME_QUEUE + " AS content ON queues.active = 1" + fromFilledFeed);
+                    db.execSQL("UPDATE " + TABLE_NAME_LISTENING_SESSIONS + " SET podcast_url = '', episode_url = ''");
+                }
                 db.execSQL("ALTER TABLE " + TABLE_NAME_PERSONAL_QUEUES
-                        + " ADD COLUMN oldest_first INTEGER NOT NULL DEFAULT 0");
-                db.execSQL("CREATE TABLE " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
-                        + " (queue INTEGER NOT NULL, feeditem INTEGER NOT NULL, PRIMARY KEY(queue, feeditem))");
-                String fromFilledFeed = " INNER JOIN " + TABLE_NAME_FEED_ITEMS + " ON " + TABLE_NAME_FEED_ITEMS
-                        + ".id = content.feeditem WHERE ',' || queues.filled_feeds || ',' LIKE '%,' || "
-                        + TABLE_NAME_FEED_ITEMS + ".feed || ',%'";
-                db.execSQL("INSERT OR IGNORE INTO " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
-                        + " SELECT queues.id, content.feeditem FROM " + TABLE_NAME_PERSONAL_QUEUES + " AS queues"
-                        + " INNER JOIN " + TABLE_NAME_PERSONAL_QUEUE_ITEMS + " AS content"
-                        + " ON content.queue = queues.id" + fromFilledFeed);
-                db.execSQL("INSERT OR IGNORE INTO " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
-                        + " SELECT queues.id, content.feeditem FROM " + TABLE_NAME_PERSONAL_QUEUES + " AS queues"
-                        + " INNER JOIN " + TABLE_NAME_QUEUE + " AS content ON queues.active = 1" + fromFilledFeed);
-                db.execSQL("UPDATE " + TABLE_NAME_LISTENING_SESSIONS + " SET podcast_url = '', episode_url = ''");
+                        + " ADD COLUMN episode_limit INTEGER NOT NULL DEFAULT " + PersonalQueue.DEFAULT_EPISODE_LIMIT);
+                db.delete(TABLE_NAME_PERSONAL_SCHEMA, null, null);
                 db.execSQL("INSERT INTO " + TABLE_NAME_PERSONAL_SCHEMA + " VALUES (" + PERSONAL_SCHEMA_VERSION + ")");
                 db.setTransactionSuccessful();
             } finally {

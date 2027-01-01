@@ -64,7 +64,7 @@ import de.danoeh.antennapod.net.sync.serviceinterface.EpisodeAction;
 public class DBWriter {
 
     private static final String TAG = "DBWriter";
-    private static final int PERSONAL_QUEUE_AUTOMATIC_EPISODES = 20;
+    private static final int MAXIMUM_SINGLE_QUEUE_EVENTS = 50;
     private static final long LISTENING_SESSION_MAXIMUM_PAUSE = TimeUnit.MINUTES.toMillis(10);
 
     private static final ExecutorService dbExec;
@@ -418,6 +418,10 @@ public class DBWriter {
             }
             if (!updatedItems.isEmpty()) {
                 applySortOrder(queue, events);
+                if (events.size() > MAXIMUM_SINGLE_QUEUE_EVENTS) {
+                    events.clear();
+                    events.add(QueueEvent.setQueue(queue));
+                }
                 adapter.setQueue(queue);
                 for (QueueEvent event : events) {
                     EventBus.getDefault().post(event);
@@ -924,12 +928,15 @@ public class DBWriter {
                 queue.setId(adapter.insertPersonalQueue(queue.getName(), false));
             }
             for (PersonalQueue existing : DBReader.getPersonalQueues()) {
-                if (existing.getId() == queue.getId() && existing.isOldestFirst() != queue.isOldestFirst()) {
+                if (existing.getId() == queue.getId()
+                        && (existing.isOldestFirst() != queue.isOldestFirst()
+                        || existing.getEpisodeLimit() > queue.getEpisodeLimit())) {
                     removeAutomaticItems(context, adapter, existing, getFilledFeeds(adapter, existing.getId()));
                 }
             }
             adapter.updatePersonalQueue(queue.getId(), queue.getName(), TextUtils.join(",", queue.getFeedIds()),
-                    TextUtils.join(FeedPreferences.TAG_SEPARATOR, queue.getTags()), queue.isOldestFirst());
+                    TextUtils.join(FeedPreferences.TAG_SEPARATOR, queue.getTags()), queue.isOldestFirst(),
+                            queue.getEpisodeLimit());
             adapter.close();
             fillPersonalQueuesSynchronous(context);
         });
@@ -1009,7 +1016,8 @@ public class DBWriter {
                     queue.getTags().add(newTag);
                     adapter.updatePersonalQueue(queue.getId(), queue.getName(),
                             TextUtils.join(",", queue.getFeedIds()),
-                            TextUtils.join(FeedPreferences.TAG_SEPARATOR, queue.getTags()), queue.isOldestFirst());
+                            TextUtils.join(FeedPreferences.TAG_SEPARATOR, queue.getTags()), queue.isOldestFirst(),
+                            queue.getEpisodeLimit());
                 }
             }
             adapter.close();
@@ -1046,19 +1054,19 @@ public class DBWriter {
         Set<Long> addedFeeds = new HashSet<>(currentFeeds);
         addedFeeds.removeAll(knownFeeds);
         List<FeedItem> items = DBReader.getUnplayedItemsForPersonalQueue(
-                queue, addedFeeds, 0, PERSONAL_QUEUE_AUTOMATIC_EPISODES);
+                queue, addedFeeds, 0, queue.getEpisodeLimit());
         int added = addAutomaticItems(context, adapter, queue, items, false);
 
         if (!queue.isOldestFirst()) {
             Set<Long> unchangedFeeds = new HashSet<>(currentFeeds);
             unchangedFeeds.retainAll(knownFeeds);
             items = DBReader.getUnplayedItemsForPersonalQueue(queue, unchangedFeeds,
-                    getFilledUntil(adapter, queue.getId()), PERSONAL_QUEUE_AUTOMATIC_EPISODES);
+                    getFilledUntil(adapter, queue.getId()), queue.getEpisodeLimit());
             added += addAutomaticItems(context, adapter, queue, items, true);
         }
 
         items = DBReader.getUnplayedItemsForPersonalQueue(queue, currentFeeds, 0,
-                PERSONAL_QUEUE_AUTOMATIC_EPISODES - (queue.getSize() - removed + added));
+                queue.getEpisodeLimit() - (queue.getSize() - removed + added));
         addAutomaticItems(context, adapter, queue, items, false);
         adapter.setPersonalQueueFilled(queue.getId(), TextUtils.join(",", currentFeeds), newestItemId);
     }

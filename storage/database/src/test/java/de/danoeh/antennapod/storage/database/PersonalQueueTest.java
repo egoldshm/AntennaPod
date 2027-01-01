@@ -230,6 +230,54 @@ public class PersonalQueueTest {
     }
 
     @Test
+    public void testEpisodeLimitCanBeChanged() throws Exception {
+        Feed feed = saveFeed("a", 130);
+        for (boolean active : new boolean[] {false, true}) {
+            PersonalQueue queue = new PersonalQueue(0, "Limit" + active, false,
+                    Collections.singleton(feed.getId()), Collections.emptySet());
+            queue.setOldestFirst(true);
+            DBWriter.savePersonalQueue(context, queue).get();
+            if (active) {
+                DBWriter.activatePersonalQueue(context, queue.getId()).get();
+            }
+            for (int limit : new int[] {20, 50, PersonalQueue.EPISODE_LIMIT_UNLIMITED, 50, 20}) {
+                PersonalQueue edited = find(queue.getName()).copy();
+                edited.setEpisodeLimit(limit);
+                DBWriter.savePersonalQueue(context, edited).get();
+                assertEquals(limit, find(queue.getName()).getEpisodeLimit());
+                assertEquals(Math.min(limit, 130), find(queue.getName()).getSize());
+                assertEquals("a0", find(queue.getName()).getNextEpisodeTitle());
+            }
+        }
+    }
+
+    @Test
+    public void testUpgradeFromSecondVersionKeepsContent() throws Exception {
+        Feed feed = saveFeed("a", 3);
+        PersonalQueue queue = new PersonalQueue(0, "Auto", false,
+                Collections.singleton(feed.getId()), Collections.emptySet());
+        queue.setOldestFirst(true);
+        DBWriter.savePersonalQueue(context, queue).get();
+        PodDBAdapter.tearDownTests();
+        try (SQLiteDatabase db = SQLiteDatabase.openDatabase(context.getDatabasePath(PodDBAdapter.DATABASE_NAME)
+                .getPath(), null, SQLiteDatabase.OPEN_READWRITE)) {
+            db.execSQL("UPDATE PersonalSchema SET version = 2");
+            db.execSQL("ALTER TABLE PersonalQueues RENAME TO Old");
+            db.execSQL("CREATE TABLE PersonalQueues (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL,"
+                    + " active INTEGER NOT NULL DEFAULT 0, feeds TEXT NOT NULL DEFAULT '',"
+                    + " tags TEXT NOT NULL DEFAULT '', filled_feeds TEXT NOT NULL DEFAULT '',"
+                    + " filled_until INTEGER NOT NULL DEFAULT 0, oldest_first INTEGER NOT NULL DEFAULT 0)");
+            db.execSQL("INSERT INTO PersonalQueues SELECT id, name, active, feeds, tags, filled_feeds,"
+                    + " filled_until, oldest_first FROM Old");
+            db.execSQL("DROP TABLE Old");
+        }
+        PodDBAdapter.init(context);
+        assertEquals(3, find("Auto").getSize());
+        assertTrue(find("Auto").isOldestFirst());
+        assertEquals(PersonalQueue.DEFAULT_EPISODE_LIMIT, find("Auto").getEpisodeLimit());
+    }
+
+    @Test
     public void testChangingOrderRebuildsAutomaticPart() throws Exception {
         Feed feed = saveFeed("a", 3);
         PersonalQueue queue = new PersonalQueue(0, "Auto", false,

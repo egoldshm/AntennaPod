@@ -62,6 +62,19 @@ public class PersonalQueueEditDialog {
         binding.tagsButton.setOnClickListener(v -> chooseTags(tags));
         binding.feedsButton.setOnClickListener(v -> chooseFeeds(feeds));
         binding.orderGroup.check(queue.isOldestFirst() ? R.id.oldestFirstRadio : R.id.newestFirstRadio);
+        if (queue.getEpisodeLimit() == PersonalQueue.EPISODE_LIMIT_UNLIMITED) {
+            binding.limitGroup.check(R.id.limitAllRadio);
+        } else {
+            binding.limitGroup.check(queue.getEpisodeLimit() == 50 ? R.id.limit50Radio : R.id.limit20Radio);
+        }
+        binding.limitGroup.setOnCheckedChangeListener((group, checkedId) -> {
+            if (checkedId == R.id.limitAllRadio) {
+                queue.setEpisodeLimit(PersonalQueue.EPISODE_LIMIT_UNLIMITED);
+            } else {
+                queue.setEpisodeLimit(checkedId == R.id.limit50Radio ? 50 : PersonalQueue.DEFAULT_EPISODE_LIMIT);
+            }
+            updateLabels();
+        });
         updateLabels();
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
@@ -89,8 +102,16 @@ public class PersonalQueueEditDialog {
                 queue.getFeedIds().size()));
         boolean automatic = queue.isFilledAutomatically();
         binding.orderGroup.setVisibility(automatic ? View.VISIBLE : View.GONE);
-        binding.explanationLabel.setText(automatic
-                ? R.string.personal_queue_automatic_explanation : R.string.personal_queue_manual_explanation);
+        binding.limitLabel.setVisibility(automatic ? View.VISIBLE : View.GONE);
+        binding.limitGroup.setVisibility(automatic ? View.VISIBLE : View.GONE);
+        if (!automatic) {
+            binding.explanationLabel.setText(R.string.personal_queue_manual_explanation);
+        } else if (queue.getEpisodeLimit() == PersonalQueue.EPISODE_LIMIT_UNLIMITED) {
+            binding.explanationLabel.setText(R.string.personal_queue_unlimited_explanation);
+        } else {
+            binding.explanationLabel.setText(context.getString(R.string.personal_queue_automatic_explanation,
+                    queue.getEpisodeLimit()));
+        }
     }
 
     private void chooseTags(List<String> tags) {

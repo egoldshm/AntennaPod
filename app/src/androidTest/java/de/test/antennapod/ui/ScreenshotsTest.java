@@ -131,6 +131,8 @@ public class ScreenshotsTest {
         onView(withText(DBReader.getFeedList().get(0).getTitle())).inRoot(isDialog()).perform(click());
         onView(withText(R.string.confirm_label)).inRoot(isDialog()).perform(click());
         screenshot("queue-new-automatic");
+        onView(withId(R.id.limitAllRadio)).perform(scrollTo(), click());
+        screenshot("queue-new-all");
     }
 
     private void selectScope(int label) {

@@ -7,12 +7,15 @@ import java.util.HashSet;
 import java.util.Set;
 
 public class PersonalQueue {
+    public static final int DEFAULT_EPISODE_LIMIT = 20;
+    public static final int EPISODE_LIMIT_UNLIMITED = Integer.MAX_VALUE;
     private long id;
     private String name;
     private final boolean active;
     private final Set<Long> feedIds;
     private final Set<String> tags;
     private boolean oldestFirst = false;
+    private int episodeLimit = DEFAULT_EPISODE_LIMIT;
     private int size = 0;
     private String nextEpisodeTitle = null;
 
@@ -68,10 +71,19 @@ public class PersonalQueue {
         this.oldestFirst = oldestFirst;
     }
 
+    public int getEpisodeLimit() {
+        return episodeLimit;
+    }
+
+    public void setEpisodeLimit(int episodeLimit) {
+        this.episodeLimit = episodeLimit;
+    }
+
     @NonNull
     public PersonalQueue copy() {
         PersonalQueue copy = new PersonalQueue(id, name, active, feedIds, tags);
         copy.setOldestFirst(oldestFirst);
+        copy.setEpisodeLimit(episodeLimit);
         copy.setContent(size, nextEpisodeTitle);
         return copy;
     }

@@ -66,6 +66,42 @@
         </RadioGroup>
 
         <TextView
+            android:id="@+id/limitLabel"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="@string/personal_queue_limit" />
+
+        <RadioGroup
+            android:id="@+id/limitGroup"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/limit20Radio"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/personal_queue_limit_20" />
+
+            <RadioButton
+                android:id="@+id/limit50Radio"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/personal_queue_limit_50" />
+
+            <RadioButton
+                android:id="@+id/limitAllRadio"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/personal_queue_limit_all" />
+
+        </RadioGroup>
+
+        <TextView
             android:id="@+id/explanationLabel"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

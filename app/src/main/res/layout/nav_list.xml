@@ -12,6 +12,7 @@
         android:layout_width="match_parent"
         android:layout_height="@dimen/listitem_iconwithtext_height"
         android:layout_alignParentTop="true"
+        android:layout_marginHorizontal="8dp"
         android:layout_marginTop="8dp"
         android:background="?attr/selectableItemBackground"
         android:contentDescription="@string/search_label"

@@ -10,6 +10,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
+import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.model.feed.PersonalQueue;
@@ -35,6 +36,7 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -75,7 +77,11 @@ public class ScreenshotsTest {
     public void testScreens() throws Exception {
         uiTestUtils.addHostedFeedData();
         FeedItem started = uiTestUtils.hostedFeeds.get(4).getItems().get(5);
-        started.getMedia().setId(0);
+        for (Feed feed : uiTestUtils.hostedFeeds) {
+            for (FeedItem item : feed.getItems()) {
+                item.getMedia().setId(0);
+            }
+        }
         started.getMedia().setDuration(1800000);
         started.getMedia().setPosition(900000);
         started.getMedia().setLastPlayedTimeHistory(new Date());
@@ -93,10 +99,14 @@ public class ScreenshotsTest {
         DBWriter.savePersonalQueue(context, history).get();
         DBWriter.addToPersonalQueue(context, history, started).get();
         activityRule.launchActivity(new Intent());
+        EspressoTestUtils.waitForViewGlobally(allOf(withText(started.getTitle()),
+                isDescendantOfA(withId(R.id.home_section_in_progress))), 10000);
         screenshot("home");
 
         onView(withId(R.id.drawer_layout)).perform(DrawerActions.open());
         screenshot("side-menu");
+        onView(withId(R.id.nav_list)).perform(swipeUp());
+        screenshot("side-menu-podcasts");
         onView(withId(R.id.nav_search)).perform(click());
         screenshot("search-start");
         onView(withId(androidx.appcompat.R.id.search_src_text)).perform(replaceText("e"), closeSoftKeyboard());

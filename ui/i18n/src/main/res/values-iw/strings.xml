@@ -493,10 +493,10 @@
     <string name="search_bar_hint">חיפוש הסכתים, פרקים, תורים ובאינטרנט</string>
     <string name="search_in_scope">חיפוש: %1$s</string>
     <string name="search_scope_all">הכול אצלי</string>
-    <string name="search_scope_podcasts">ההסכתים שלי</string>
-    <string name="search_scope_episodes">שמות פרקים</string>
+    <string name="search_scope_podcasts">הסכתים</string>
+    <string name="search_scope_episodes">פרקים</string>
     <string name="search_scope_queues">תורים</string>
-    <string name="search_scope_online">באינטרנט</string>
+    <string name="search_scope_online">אינטרנט</string>
     <string name="search_choose_queue">באיזה תור לחפש?</string>
     <string name="search_all_queues">כל התורים</string>
     <string name="search_online_hint">נא להקליד שם של הסכת וללחוץ על חיפוש כדי לחפש באינטרנט</string>

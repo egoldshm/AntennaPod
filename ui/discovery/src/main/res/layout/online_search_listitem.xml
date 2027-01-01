@@ -38,6 +38,7 @@
             android:id="@+id/txtvTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
             style="@style/AntennaPod.TextView.ListItemPrimaryTitle"
             tools:background="@android:color/holo_green_dark"
             tools:text="Podcast title" />
@@ -46,6 +47,7 @@
             android:id="@+id/txtvAuthor"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:textAlignment="viewStart"
             android:textSize="14sp"
             android:textColor="?android:attr/textColorSecondary"
             android:ellipsize="middle"

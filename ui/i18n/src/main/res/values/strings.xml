@@ -670,8 +670,8 @@
     <string name="search_bar_hint">Search podcasts, episodes, queues, internet</string>
     <string name="search_in_scope">Search: %1$s</string>
     <string name="search_scope_all">All mine</string>
-    <string name="search_scope_podcasts">My podcasts</string>
-    <string name="search_scope_episodes">Episode names</string>
+    <string name="search_scope_podcasts">Podcasts</string>
+    <string name="search_scope_episodes">Episodes</string>
     <string name="search_scope_queues">Queues</string>
     <string name="search_scope_online">Internet</string>
     <string name="search_choose_queue">Search in queue</string>

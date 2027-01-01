@@ -20,7 +20,6 @@ import de.danoeh.antennapod.event.FeedUpdateRunningEvent;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.net.download.serviceinterface.FeedUpdateManager;
 import de.danoeh.antennapod.storage.database.DBReader;
-import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.echo.EchoConfig;
 import de.danoeh.antennapod.ui.screen.SearchFragment;
 import de.danoeh.antennapod.ui.screen.home.sections.DownloadsSection;
@@ -206,8 +205,6 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
                     if (!hasEpisodes) {
                         viewBinding.homeScrollView.setScrollY(0);
                     }
-                    boolean bottomNav = UserPreferences.isBottomNavigationEnabled();
-                    viewBinding.arrowSidebarIcon.setVisibility(bottomNav ? View.GONE : View.VISIBLE);
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 

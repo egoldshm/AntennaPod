@@ -2,7 +2,7 @@
 mkdir -p emulator-output
 adb logcat -c
 ./gradlew :app:connectedPlayDebugAndroidTest \
-    -Pandroid.testInstrumentationRunnerArguments.class=de.test.antennapod.ui.PersonalQueuesTest,de.test.antennapod.ui.EmptyHomeTest,de.test.antennapod.ui.QueueFragmentTest
+    -Pandroid.testInstrumentationRunnerArguments.class=de.test.antennapod.ui.PersonalQueuesTest,de.test.antennapod.ui.EmptyHomeTest,de.test.antennapod.ui.NavigationDrawerTest,de.test.antennapod.ui.BottomNavigationTest,de.test.antennapod.ui.QueueFragmentTest
 result=$?
 adb logcat -d > emulator-output/logcat.txt
 for name in $(adb shell ls /data/local/tmp | tr -d '\r' | grep png); do

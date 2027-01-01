@@ -5,13 +5,21 @@ import android.os.Build;
 import android.view.View;
 import androidx.test.espresso.ViewInteraction;
 import androidx.test.espresso.contrib.DrawerActions;
+import androidx.test.espresso.contrib.RecyclerViewActions;
 import androidx.test.espresso.intent.rule.IntentsTestRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
 import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.model.feed.FeedPreferences;
+import de.danoeh.antennapod.storage.database.DBReader;
+import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.preferences.UserPreferences;
+import de.danoeh.antennapod.ui.screen.AllEpisodesFragment;
+import de.danoeh.antennapod.ui.screen.InboxFragment;
+import de.danoeh.antennapod.ui.screen.PlaybackHistoryFragment;
+import de.danoeh.antennapod.ui.screen.download.CompletedDownloadsFragment;
 import de.danoeh.antennapod.ui.screen.preferences.PreferenceActivity;
 import de.test.antennapod.EspressoTestUtils;
 import org.hamcrest.Matcher;
@@ -22,6 +30,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.Collections;
 
 import static androidx.test.espresso.Espresso.onView;
@@ -29,9 +38,11 @@ import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.swipeUp;
 import static androidx.test.espresso.intent.Intents.intended;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isRoot;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static de.test.antennapod.EspressoTestUtils.waitForView;
@@ -136,6 +147,29 @@ public class NavigationDrawerTest {
             onView(isRoot()).perform(waitForView(allOf(isDescendantOfA(withId(R.id.appBar)),
                     withText(f.getTitle()), isDisplayed()), 1000));
         }
+    }
+
+    @Test
+    public void testDrawerWithTagsAlongsideBottomNavigation() throws Exception {
+        uiTestUtils.addLocalFeedData(false);
+        FeedPreferences preferences = DBReader.getFeedList().get(0).getPreferences();
+        final String title = DBReader.getFeedList().get(0).getTitle();
+        preferences.getTags().clear();
+        preferences.getTags().add("Torah");
+        DBWriter.setFeedPreferences(preferences).get();
+        UserPreferences.setBottomNavigationEnabled(true);
+        UserPreferences.setDrawerItemOrder(Arrays.asList(InboxFragment.TAG, AllEpisodesFragment.TAG,
+                CompletedDownloadsFragment.TAG, PlaybackHistoryFragment.TAG), Collections.emptyList());
+        activityRule.launchActivity(new Intent());
+
+        EspressoTestUtils.waitForViewGlobally(withId(R.id.bottomNavigationView), 5000);
+        onView(withContentDescription(R.string.drawer_open)).perform(click());
+        onView(withId(R.id.nav_list)).perform(RecyclerViewActions.actionOnItem(
+                hasDescendant(withText("Torah")), click()));
+        onView(withId(R.id.nav_list)).perform(RecyclerViewActions.actionOnItem(
+                hasDescendant(withText(title)), click()));
+        onView(isRoot()).perform(waitForView(allOf(isDescendantOfA(withId(R.id.appBar)),
+                withText(title), isDisplayed()), 5000));
     }
 
     @Test

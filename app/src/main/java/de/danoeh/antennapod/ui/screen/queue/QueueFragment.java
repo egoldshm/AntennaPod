@@ -457,8 +457,7 @@ public class QueueFragment extends Fragment implements MaterialToolbar.OnMenuIte
         progressBar.setVisibility(View.VISIBLE);
 
         infoBar = root.findViewById(R.id.info_bar);
-        boolean largePadding = displayUpArrow || !UserPreferences.isBottomNavigationEnabled();
-        int paddingHorizontal = (int) (getResources().getDisplayMetrics().density * (largePadding ? 60 : 16));
+        int paddingHorizontal = (int) (getResources().getDisplayMetrics().density * 60);
         infoBar.setPadding(paddingHorizontal, 0, paddingHorizontal, 0);
 
         recyclerView = root.findViewById(R.id.recyclerView);

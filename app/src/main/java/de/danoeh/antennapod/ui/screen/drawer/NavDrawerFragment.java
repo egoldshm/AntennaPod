@@ -458,6 +458,15 @@ public class NavDrawerFragment extends Fragment implements SharedPreferences.OnS
             }
         }
         for (NavDrawerData.TagItem tag : tags) {
+            if (FeedPreferences.TAG_UNTAGGED.equals(tag.getTitle())) {
+                for (Feed feed : tag.getFeeds()) {
+                    if (feed.getPreferences().getTags().isEmpty()) {
+                        flatItems.add(new DrawerItem(feed, feedCounter(feed, feedCounters), 0));
+                    }
+                }
+            }
+        }
+        for (NavDrawerData.TagItem tag : tags) {
             if (FeedPreferences.TAG_ROOT.equals(tag.getTitle())
                     || FeedPreferences.TAG_UNTAGGED.equals(tag.getTitle())) {
                 continue;

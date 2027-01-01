@@ -144,18 +144,12 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         };
         if (UserPreferences.isBottomNavigationEnabled()) {
             bottomNavigation.buildMenu();
-            if (drawerLayout == null) { // Tablet mode
-                navDrawer.setVisibility(View.GONE);
-            } else {
-                drawerLayout.setDrawerLockMode(DrawerLayout.LOCK_MODE_LOCKED_CLOSED);
-            }
-            drawerLayout = null;
             bottomNavigation.onCreateView();
         } else {
             bottomNavigation.hide();
             bottomNavigation = null;
-            setNavDrawerSize();
         }
+        setNavDrawerSize();
         openDefaultPageBackPressedCallback = new OpenDefaultPageBackPressedCallback();
         if (drawerLayout != null) {
             drawerLayout.addDrawerListener(new DrawerLayout.SimpleDrawerListener() {
@@ -652,7 +646,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
                 || (!NavDrawerFragment.getLastNavFragment(this).equals(defaultPage)
                         && !UserPreferences.DEFAULT_PAGE_REMEMBER.equals(defaultPage))
                 || (UserPreferences.backButtonOpensDrawer() && drawerLayout != null
-                        && bottomNavigation == null && !drawerLayout.isDrawerOpen(navDrawer));
+                        && !drawerLayout.isDrawerOpen(navDrawer));
         openDefaultPageBackPressedCallback.setEnabled(shouldEnable);
     }
 
@@ -669,7 +663,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
             } else if (!NavDrawerFragment.getLastNavFragment(MainActivity.this).equals(defaultPage)
                     && !UserPreferences.DEFAULT_PAGE_REMEMBER.equals(defaultPage)) {
                 loadFragment(defaultPage, null);
-            } else if (UserPreferences.backButtonOpensDrawer() && drawerLayout != null && bottomNavigation == null) {
+            } else if (UserPreferences.backButtonOpensDrawer() && drawerLayout != null) {
                 drawerLayout.openDrawer(navDrawer);
             } else {
                 finish();

@@ -21,7 +21,6 @@ import de.danoeh.antennapod.model.feed.FeedPreferences;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.database.DBWriter;
 import de.danoeh.antennapod.storage.database.NavDrawerData;
-import de.danoeh.antennapod.storage.preferences.UserPreferences;
 import de.danoeh.antennapod.ui.SimpleChipAdapter;
 import de.danoeh.antennapod.ui.common.Keyboard;
 import de.danoeh.antennapod.ui.common.ItemOffsetDecoration;
@@ -79,8 +78,7 @@ public class TagSettingsDialog extends DialogFragment {
         };
         viewBinding.tagsRecycler.setAdapter(adapter);
         viewBinding.rootFolderCheckbox.setChecked(commonTags.contains(FeedPreferences.TAG_ROOT));
-        viewBinding.rootFolderCheckbox.setVisibility(UserPreferences.isBottomNavigationEnabled()
-                ? View.GONE : View.VISIBLE);
+        viewBinding.rootFolderCheckbox.setVisibility(View.VISIBLE);
 
         viewBinding.newTagTextInput.setEndIconOnClickListener(v ->
                 addTag(viewBinding.newTagEditText.getText().toString().trim()));

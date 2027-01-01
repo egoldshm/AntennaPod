@@ -42,6 +42,8 @@ jobs:
 
   emulator:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -71,3 +73,16 @@ jobs:
         with:
           name: screenshots
           path: emulator-output/
+      - name: Publish screenshots to the screenshots branch
+        if: always()
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p /tmp/screenshots
+          cp emulator-output/*.png /tmp/screenshots/
+          cd /tmp/screenshots
+          git init -q -b screenshots
+          git add .
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com \
+              commit -qm "Screenshots of ${{ github.sha }}"
+          git push -qf "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" screenshots

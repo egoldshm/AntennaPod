@@ -435,6 +435,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
                     if (queue.isActive() && getArguments().getLong(ARG_QUEUE, QUEUE_ACTIVE) == QUEUE_ACTIVE) {
                         scopeChips.get(Scope.QUEUES).setText(PersonalQueueDialogs.getDisplayName(
                                 requireContext(), queue));
+                        updateQueryHint();
                     }
                 }
             });
@@ -455,6 +456,10 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         });
         chipGroup.addView(chip);
         scopeChips.put(scope, chip);
+    }
+
+    private void updateQueryHint() {
+        searchView.setQueryHint(getString(R.string.search_in_scope, scopeChips.get(getScope()).getText()));
     }
 
     private void updateScopeChips() {
@@ -530,6 +535,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         if (disposableEpisodes != null) {
             disposableEpisodes.dispose();
         }
+        updateQueryHint();
         boolean showPodcastList = scope == Scope.PODCASTS || scope == Scope.ONLINE;
         podcastList.setVisibility(showPodcastList ? View.VISIBLE : View.GONE);
         recyclerViewFeeds.setVisibility(scope == Scope.ALL || scope == Scope.ARCHIVE ? View.VISIBLE : View.GONE);

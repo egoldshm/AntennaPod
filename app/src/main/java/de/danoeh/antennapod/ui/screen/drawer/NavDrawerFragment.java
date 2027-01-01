@@ -119,6 +119,7 @@ public class NavDrawerFragment extends Fragment implements SharedPreferences.OnS
         navList.setAdapter(navAdapter);
         navList.setLayoutManager(new LinearLayoutManager(getContext()));
 
+        root.findViewById(R.id.nav_search).setOnClickListener(v -> ((MainActivity) getActivity()).openSearch());
         root.findViewById(R.id.nav_settings).setOnClickListener(v ->
                 startActivity(new Intent(getActivity(), PreferenceActivity.class)));
 

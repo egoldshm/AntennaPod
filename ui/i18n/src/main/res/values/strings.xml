@@ -667,6 +667,8 @@
     <string name="type_to_search">Type a query to search</string>
     <string name="search_label">Search</string>
     <string name="no_results_for_query">No results were found for \"%1$s\"</string>
+    <string name="search_bar_hint">Search podcasts, episodes, queues, internet</string>
+    <string name="search_in_scope">Search: %1$s</string>
     <string name="search_scope_all">All mine</string>
     <string name="search_scope_podcasts">My podcasts</string>
     <string name="search_scope_episodes">Episode names</string>

@@ -2,6 +2,7 @@ package de.test.antennapod.ui;
 
 import android.content.Context;
 import android.content.Intent;
+import androidx.test.espresso.contrib.DrawerActions;
 import androidx.test.espresso.intent.rule.IntentsTestRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -9,7 +10,6 @@ import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.model.feed.PersonalQueue;
 import de.danoeh.antennapod.storage.database.DBWriter;
-import de.danoeh.antennapod.ui.screen.SearchFragment;
 import de.danoeh.antennapod.ui.screen.home.HomeFragment;
 import de.test.antennapod.EspressoTestUtils;
 import org.junit.After;
@@ -26,6 +26,8 @@ import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.contrib.DrawerMatchers.isClosed;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -52,8 +54,8 @@ public class SearchScopeTest {
         DBWriter.savePersonalQueue(context, queue).get();
         DBWriter.addToPersonalQueue(context, queue, uiTestUtils.hostedFeeds.get(2).getItems().get(3)).get();
         activityRule.launchActivity(new Intent());
-        InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
-                activityRule.getActivity().loadChildFragment(SearchFragment.newInstance()));
+        EspressoTestUtils.waitForViewGlobally(withId(R.id.searchBar), 5000);
+        onView(withId(R.id.searchBar)).perform(click());
         EspressoTestUtils.waitForViewGlobally(withId(R.id.filter_chips), 5000);
     }
 
@@ -88,6 +90,17 @@ public class SearchScopeTest {
     public void testOnlineScopeWaitsForSubmit() {
         selectScope(R.string.search_scope_online);
         EspressoTestUtils.waitForViewGlobally(allOf(withText(R.string.search_online_hint), isDisplayed()), 5000);
+    }
+
+    @Test
+    public void testSearchFromSideMenu() {
+        activityRule.finishActivity();
+        activityRule.launchActivity(new Intent());
+        EspressoTestUtils.waitForViewGlobally(withId(R.id.drawer_layout), 5000);
+        onView(withId(R.id.drawer_layout)).perform(DrawerActions.open());
+        onView(withId(R.id.nav_search)).perform(click());
+        EspressoTestUtils.waitForViewGlobally(allOf(withId(R.id.filter_chips), isDisplayed()), 5000);
+        onView(withId(R.id.drawer_layout)).check(matches(isClosed()));
     }
 
     private void selectScope(int label) {

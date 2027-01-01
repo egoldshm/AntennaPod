@@ -490,6 +490,8 @@
     <string name="type_to_search">נא להקליד שאילתה כדי לחפש</string>
     <string name="search_label">חיפוש</string>
     <string name="no_results_for_query">לא נמצאו תוצאות עבור „%1$s”</string>
+    <string name="search_bar_hint">חיפוש הסכתים, פרקים, תורים ובאינטרנט</string>
+    <string name="search_in_scope">חיפוש: %1$s</string>
     <string name="search_scope_all">הכול אצלי</string>
     <string name="search_scope_podcasts">ההסכתים שלי</string>
     <string name="search_scope_episodes">שמות פרקים</string>

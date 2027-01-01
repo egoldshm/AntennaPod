@@ -520,6 +520,16 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
         updateMainBackCallbackEnabledState();
     }
 
+    public void openSearch() {
+        if (drawerLayout != null) {
+            drawerLayout.closeDrawer(navDrawer);
+        }
+        sheetBehavior.setState(BottomSheetBehavior.STATE_COLLAPSED);
+        if (!(getSupportFragmentManager().findFragmentById(R.id.main_content_view) instanceof SearchFragment)) {
+            loadChildFragment(SearchFragment.newInstance());
+        }
+    }
+
     public void loadChildFragment(Fragment fragment) {
         loadChildFragment(fragment, null);
     }

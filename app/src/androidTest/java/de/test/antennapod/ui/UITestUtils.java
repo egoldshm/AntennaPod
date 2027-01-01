@@ -89,7 +89,7 @@ public class UITestUtils {
         return String.format(Locale.US, "%s/files/%d", server.getBaseUrl(), id);
     }
 
-    private String hostFile(File file) {
+    public String hostFile(File file) {
         int id = server.serveFile(file);
         Assert.assertTrue(id != -1);
         return String.format(Locale.US, "%s/files/%d", server.getBaseUrl(), id);

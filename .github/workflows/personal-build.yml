@@ -38,7 +38,7 @@ jobs:
       - name: Checkstyle
         run: ./gradlew checkstyle
       - name: Unit tests
-        run: ./gradlew :storage:database:testPlayDebugUnitTest :storage:importexport:testPlayDebugUnitTest :net:download:service:testPlayDebugUnitTest :playback:service:testPlayDebugUnitTest
+        run: ./gradlew :storage:database:testPlayDebugUnitTest :storage:importexport:testPlayDebugUnitTest :parser:transcript:testDebugUnitTest :net:download:service:testPlayDebugUnitTest :playback:service:testPlayDebugUnitTest
 
   emulator:
     runs-on: ubuntu-latest

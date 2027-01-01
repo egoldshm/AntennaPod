@@ -8,7 +8,7 @@ adb shell rm -f "/data/local/tmp/*.png"
 adb shell wm size 1080x2400
 adb shell wm density 420
 ./gradlew :app:connectedPlayDebugAndroidTest \
-    -Pandroid.testInstrumentationRunnerArguments.class=de.test.antennapod.ui.ScreenshotsTest \
+    -Pandroid.testInstrumentationRunnerArguments.class=de.test.antennapod.ui.ScreenshotsTest,de.test.antennapod.ui.HebrewTranscriptScreenTest \
     || echo "::warning::Taking screenshots did not finish"
 adb logcat -d > emulator-output/logcat.txt
 for name in $(adb shell ls /data/local/tmp | tr -d '\r' | grep png); do

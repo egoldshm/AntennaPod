@@ -45,6 +45,12 @@
   <string name="home_surprise_title">הפתעה אקראית</string>
     <string name="home_classics_title">חזרה לקלסיקות</string>
     <string name="home_continue_title">המשך האזנה</string>
+    <string name="home_queue_title">הבא בתור</string>
+    <string name="home_personal_queues_title">התורים שלי</string>
+    <string name="home_personal_queues_empty_text">אפשר ליצור תורים נפרדים לפי נושא או מצב רוח. כל תור יכול להתמלא לבד לפי תגיות או הסכתים.</string>
+    <string name="home_recently_played_title">הושמעו לאחרונה</string>
+    <string name="home_recently_played_empty_text">פרקים שהאזנת להם יופיעו כאן.</string>
+    <string name="home_in_progress_empty_text">פרקים שהתחלת ולא סיימת יופיעו כאן.</string>
     <string name="home_new_title">מה חדש</string>
     <string name="home_downloads_title">ניהול הורדות</string>
     <string name="home_welcome_title">ברוך בואך לאנטנה־פּוֹד!</string>
@@ -271,6 +277,20 @@
     <string name="queue_unlocked">התור שוחרר מנעילה</string>
     <string name="queue_lock_warning">נעילת התור אינה מונעת את ההחלקה או את סידור הפרקים מחדש.</string>
     <string name="checkbox_do_not_show_again">לא להציג שוב</string>
+    <string name="personal_queue_main">תור ראשי</string>
+    <string name="personal_queue_new">תור חדש</string>
+    <string name="personal_queue_edit">עריכת תור</string>
+    <string name="personal_queue_switch">החלפת תור</string>
+    <string name="personal_queue_add_episode">הוספה לאחד התורים שלי</string>
+    <string name="personal_queue_name">שם התור</string>
+    <string name="personal_queue_name_missing">נא להזין שם</string>
+    <string name="personal_queue_active">פעיל · %1$s</string>
+    <string name="personal_queue_fill_explanation">מילוי אוטומטי בפרקים שעוד לא הושמעו מתוך (לא חובה):</string>
+    <string name="personal_queue_choose_tags">תגיות (%1$d נבחרו)</string>
+    <string name="personal_queue_choose_podcasts">הסכתים (%1$d נבחרו)</string>
+    <string name="personal_queue_tags_title">מילוי לפי תגיות</string>
+    <string name="personal_queue_podcasts_title">מילוי לפי הסכתים</string>
+    <string name="personal_queue_delete_confirmation">למחוק את התור „%1$s”? הפרקים עצמם לא יימחקו.</string>
     <string name="clear_queue_label">פינוי תור</string>
     <string name="undo">ביטול</string>
     <string name="move_to_top_label">העברה למעלה</string>
@@ -510,6 +530,7 @@
     <string name="successful_import_label">הייבוא הצליח</string>
     <string name="import_ok">נא ללחוץ על אישור כדי להפעיל את אנטנה־פּוֹד מחדש</string>
     <string name="import_no_downgrade">מסד נתונים זה ייוצא עם גרסה עדכנית יותר של AntennaPod. ההתקנה הנוכחית שלך לא יודעת עדיין איך לטפל בקובץ הזה.</string>
+    <string name="listening_log_export_label">ייצוא יומן האזנה</string>
     <string name="favorites_export_label">ייצוא מועדפים</string>
     <string name="favorites_export_summary">ייצור המועדפים השמורים לקובץ</string>
     <!--Sleep timer-->

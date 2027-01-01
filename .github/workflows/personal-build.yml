@@ -31,6 +31,8 @@ jobs:
           fi
       - name: Build APK
         run: ./gradlew :app:assemblePlayDebug
+      - name: Show signing certificate
+        run: $(ls -d "$ANDROID_HOME"/build-tools/* | tail -1)/apksigner verify --print-certs app/build/outputs/apk/play/debug/*.apk
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: my-podcasts-apk

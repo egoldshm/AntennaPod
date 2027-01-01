@@ -58,6 +58,18 @@ public class HebrewTranscriptTest {
         assertEquals(2, transcript.findSegmentIndexBefore(10000));
     }
 
+    @Test
+    public void testVttWithCuesOutOfOrder() {
+        Transcript transcript = TranscriptParser.parse("WEBVTT\n\n"
+                + "00:00:10.000 --> 00:00:16.000\n<v רן>שני\n\n"
+                + "00:00:09.500 --> 00:00:10.500\n<v אורי>ראשון\n\n"
+                + "00:00:16.000 --> 00:00:22.000\n<v רן>שלישי\n", "text/vtt");
+        assertEquals(3, transcript.getSegmentCount());
+        assertEquals("ראשון", transcript.getSegmentAt(0).getWords());
+        assertEquals("שני", transcript.getSegmentAt(1).getWords());
+        assertEquals("שלישי", transcript.getSegmentAt(2).getWords());
+    }
+
     private String word(String speaker, double start, double end, String body) {
         return "{\"speaker\":\"" + speaker + "\",\"startTime\":" + start + ",\"endTime\":" + end
                 + ",\"body\":\"" + body + "\"}";

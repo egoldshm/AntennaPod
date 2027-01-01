@@ -8,10 +8,11 @@ public class Transcript {
     private final ArrayList<TranscriptSegment> segments = new ArrayList<>();
 
     public void addSegment(TranscriptSegment segment) {
-        if ((!segments.isEmpty() && segments.get(segments.size() - 1).getStartTime() >= segment.getStartTime())) {
-            throw new IllegalArgumentException("Segments must be added in sorted order");
+        int position = segments.size();
+        while (position > 0 && segments.get(position - 1).getStartTime() > segment.getStartTime()) {
+            position--;
         }
-        segments.add(segment);
+        segments.add(position, segment);
     }
 
     public int findSegmentIndexBefore(long time) {

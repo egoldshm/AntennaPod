@@ -141,7 +141,10 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
     @Override
     public boolean onMenuItemClick(MenuItem item) {
         if (item.getItemId() == R.id.homesettings_items) {
-            new HomeSectionsSettingsDialog(getContext(), this::populateSectionList).show();
+            new HomeSectionsSettingsDialog(getContext(), () -> {
+                populateSectionList();
+                updateWelcomeScreenVisibility();
+            }).show();
             return true;
         } else if (item.getItemId() == R.id.refresh_item) {
             FeedUpdateManager.getInstance().runOnceOrAsk(requireContext());
@@ -195,13 +198,15 @@ public class HomeFragment extends Fragment implements Toolbar.OnMenuItemClickLis
                 .subscribe(numEpisodes -> {
                     boolean hasEpisodes = numEpisodes != 0;
                     viewBinding.welcomeContainer.setVisibility(hasEpisodes ? View.GONE : View.VISIBLE);
-                    viewBinding.homeContainer.setVisibility(hasEpisodes ? View.VISIBLE : View.GONE);
-                    viewBinding.swipeRefresh.setVisibility(hasEpisodes ? View.VISIBLE : View.GONE);
+                    for (int i = 0; i < viewBinding.homeContainer.getChildCount(); i++) {
+                        View section = viewBinding.homeContainer.getChildAt(i);
+                        section.setVisibility(hasEpisodes || section.getId() == R.id.home_section_personal_queues
+                                ? View.VISIBLE : View.GONE);
+                    }
                     if (!hasEpisodes) {
                         viewBinding.homeScrollView.setScrollY(0);
                     }
                     boolean bottomNav = UserPreferences.isBottomNavigationEnabled();
-                    viewBinding.arrowBottomIcon.setVisibility(bottomNav ? View.VISIBLE : View.GONE);
                     viewBinding.arrowSidebarIcon.setVisibility(bottomNav ? View.GONE : View.VISIBLE);
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }

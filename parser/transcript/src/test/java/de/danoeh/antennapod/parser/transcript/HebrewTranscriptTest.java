@@ -31,6 +31,38 @@ public class HebrewTranscriptTest {
                 + "{\"startTime\":6,\"endTime\":12,\"body\":\"" + SECOND + "\"}]}", "application/json"));
     }
 
+    @Test
+    public void testJsonWithOneWordPerSegment() {
+        Transcript transcript = TranscriptParser.parse("{\"version\":\"1.0.0\",\"segments\":["
+                + word("SPEAKER_03", 0.034, 1.237, "ילדות") + "," + word("SPEAKER_03", 1.257, 1.398, "וילדים,") + ","
+                + word("SPEAKER_03", 1.699, 3.062, "בתוכנית") + "," + word("SPEAKER_03", 3.082, 7.9, "של") + ","
+                + word("SPEAKER_03", 7.9, 8, "") + "," + word("SPEAKER_11", 8, 9, "היום") + "]}", "application/json");
+        assertEquals(2, transcript.getSegmentCount());
+        assertEquals("ילדות וילדים, בתוכנית של", transcript.getSegmentAt(0).getWords().trim());
+        assertEquals("SPEAKER_03", transcript.getSegmentAt(0).getSpeaker());
+        assertEquals("היום", transcript.getSegmentAt(1).getWords().trim());
+        assertEquals("SPEAKER_11", transcript.getSegmentAt(1).getSpeaker());
+    }
+
+    @Test
+    public void testVttWithHebrewSpeakersAndOverlappingCues() {
+        Transcript transcript = TranscriptParser.parse("WEBVTT\n\n"
+                + "00:00:00.000 --> 00:00:04.000\nתמלול אוטומטי\n\n"
+                + "00:00:00.000 --> 00:00:09.000\n<v קריינית>ברוכים הבאים\n\n"
+                + "00:00:09.000 --> 00:00:13.000\n<v רן>שלום לכולם\n", "text/vtt");
+        assertEquals(3, transcript.getSegmentCount());
+        assertEquals("קריינית", transcript.getSegmentAt(1).getSpeaker());
+        assertEquals("ברוכים הבאים", transcript.getSegmentAt(1).getWords());
+        assertEquals("רן", transcript.getSegmentAt(2).getSpeaker());
+        assertEquals(1, transcript.findSegmentIndexBefore(5000));
+        assertEquals(2, transcript.findSegmentIndexBefore(10000));
+    }
+
+    private String word(String speaker, double start, double end, String body) {
+        return "{\"speaker\":\"" + speaker + "\",\"startTime\":" + start + ",\"endTime\":" + end
+                + ",\"body\":\"" + body + "\"}";
+    }
+
     private void check(Transcript transcript) {
         assertEquals(2, transcript.getSegmentCount());
         assertEquals(FIRST, transcript.getSegmentAt(0).getWords().trim());

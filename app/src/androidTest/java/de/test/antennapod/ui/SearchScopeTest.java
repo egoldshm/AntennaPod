@@ -52,7 +52,7 @@ public class SearchScopeTest {
         DBWriter.savePersonalQueue(context, queue).get();
         DBWriter.addToPersonalQueue(context, queue, uiTestUtils.hostedFeeds.get(2).getItems().get(3)).get();
         activityRule.launchActivity(new Intent());
-        activityRule.runOnUiThread(() ->
+        InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
                 activityRule.getActivity().loadChildFragment(SearchFragment.newInstance()));
         EspressoTestUtils.waitForViewGlobally(withId(R.id.filter_chips), 5000);
     }

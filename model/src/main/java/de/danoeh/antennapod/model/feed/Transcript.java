@@ -1,6 +1,9 @@
 package de.danoeh.antennapod.model.feed;
 
+import org.apache.commons.lang3.StringUtils;
+
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 public class Transcript {
@@ -43,6 +46,16 @@ public class Transcript {
 
     public void setSpeakers(Set<String> speakers) {
         this.speakers = speakers;
+    }
+
+    public List<Integer> findSegmentsContaining(String query) {
+        List<Integer> positions = new ArrayList<>();
+        for (int i = 0; i < segments.size() && !query.isEmpty(); i++) {
+            if (StringUtils.containsIgnoreCase(segments.get(i).getWords(), query)) {
+                positions.add(i);
+            }
+        }
+        return positions;
     }
 
     public int getSegmentCount() {

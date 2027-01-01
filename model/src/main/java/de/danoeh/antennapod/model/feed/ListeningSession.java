@@ -3,10 +3,9 @@ package de.danoeh.antennapod.model.feed;
 import androidx.annotation.NonNull;
 
 public class ListeningSession {
+    private final String id;
     private final String podcastTitle;
-    private final String podcastUrl;
     private final String episodeTitle;
-    private final String episodeUrl;
     private final String queueName;
     private final long startTime;
     private final long endTime;
@@ -17,14 +16,13 @@ public class ListeningSession {
     private final int episodeDuration;
     private final boolean finished;
 
-    public ListeningSession(@NonNull String podcastTitle, @NonNull String podcastUrl,
-                            @NonNull String episodeTitle, @NonNull String episodeUrl, @NonNull String queueName,
+    public ListeningSession(@NonNull String id, @NonNull String podcastTitle,
+                            @NonNull String episodeTitle, @NonNull String queueName,
                             long startTime, long endTime, long listenedDuration, long contentDuration,
                             int startPosition, int endPosition, int episodeDuration, boolean finished) {
+        this.id = id;
         this.podcastTitle = podcastTitle;
-        this.podcastUrl = podcastUrl;
         this.episodeTitle = episodeTitle;
-        this.episodeUrl = episodeUrl;
         this.queueName = queueName;
         this.startTime = startTime;
         this.endTime = endTime;
@@ -37,23 +35,18 @@ public class ListeningSession {
     }
 
     @NonNull
+    public String getId() {
+        return id;
+    }
+
+    @NonNull
     public String getPodcastTitle() {
         return podcastTitle;
     }
 
     @NonNull
-    public String getPodcastUrl() {
-        return podcastUrl;
-    }
-
-    @NonNull
     public String getEpisodeTitle() {
         return episodeTitle;
-    }
-
-    @NonNull
-    public String getEpisodeUrl() {
-        return episodeUrl;
     }
 
     @NonNull

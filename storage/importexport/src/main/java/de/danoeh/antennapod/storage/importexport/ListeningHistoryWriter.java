@@ -12,32 +12,35 @@ import java.util.List;
 import java.util.Locale;
 
 public class ListeningHistoryWriter {
-    private static final String[] COLUMNS = {"start_time", "end_time", "podcast", "episode", "queue",
-        "listened_minutes", "content_minutes", "start_position_seconds", "end_position_seconds",
-        "episode_duration_seconds", "finished", "podcast_url", "episode_url"};
+    private static final String[] COLUMNS = {"session_id", "start_time", "end_time", "utc_offset",
+        "podcast", "episode", "queue", "listened_seconds", "content_seconds", "start_position_seconds",
+        "end_position_seconds", "episode_duration_seconds", "finished"};
+    private static final String BYTE_ORDER_MARK = "\uFEFF";
 
     private ListeningHistoryWriter() {
     }
 
     public static void writeCsv(@NonNull List<ListeningSession> sessions, @NonNull Writer writer) throws IOException {
+        writer.write(BYTE_ORDER_MARK);
         writer.write(String.join(",", COLUMNS));
         writer.write("\r\n");
         SimpleDateFormat dateFormat = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US);
+        SimpleDateFormat offsetFormat = new SimpleDateFormat("XXX", Locale.US);
         for (ListeningSession session : sessions) {
             String[] values = {
+                session.getId(),
                 dateFormat.format(new Date(session.getStartTime())),
                 dateFormat.format(new Date(session.getEndTime())),
+                "UTC" + offsetFormat.format(new Date(session.getStartTime())),
                 escape(session.getPodcastTitle()),
                 escape(session.getEpisodeTitle()),
                 escape(session.getQueueName()),
-                toMinutes(session.getListenedDuration()),
-                toMinutes(session.getContentDuration()),
+                String.valueOf(session.getListenedDuration() / 1000),
+                String.valueOf(session.getContentDuration() / 1000),
                 String.valueOf(session.getStartPosition() / 1000),
                 String.valueOf(session.getEndPosition() / 1000),
                 String.valueOf(session.getEpisodeDuration() / 1000),
-                String.valueOf(session.isFinished()),
-                escape(session.getPodcastUrl()),
-                escape(session.getEpisodeUrl())
+                String.valueOf(session.isFinished())
             };
             writer.write(String.join(",", values));
             writer.write("\r\n");
@@ -52,6 +55,7 @@ public class ListeningHistoryWriter {
         json.beginArray();
         for (ListeningSession session : sessions) {
             json.beginObject();
+            json.name("session_id").value(session.getId());
             json.name("start_time").value(dateFormat.format(new Date(session.getStartTime())));
             json.name("end_time").value(dateFormat.format(new Date(session.getEndTime())));
             json.name("podcast").value(session.getPodcastTitle());
@@ -63,16 +67,10 @@ public class ListeningHistoryWriter {
             json.name("end_position_seconds").value(session.getEndPosition() / 1000);
             json.name("episode_duration_seconds").value(session.getEpisodeDuration() / 1000);
             json.name("finished").value(session.isFinished());
-            json.name("podcast_url").value(session.getPodcastUrl());
-            json.name("episode_url").value(session.getEpisodeUrl());
             json.endObject();
         }
         json.endArray();
         json.flush();
-    }
-
-    private static String toMinutes(long milliseconds) {
-        return String.format(Locale.US, "%.1f", milliseconds / 60000.0);
     }
 
     private static String escape(String value) {

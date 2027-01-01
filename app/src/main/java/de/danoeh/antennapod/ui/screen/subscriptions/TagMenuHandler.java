@@ -34,6 +34,7 @@ public class TagMenuHandler {
                         preferences.getTags().remove(selectedTag.getTitle());
                         DBWriter.setFeedPreferences(preferences);
                     }
+                    DBWriter.fillPersonalQueues(fragment.requireContext().getApplicationContext());
                 }
             };
             dialog.createNewDialog().show();

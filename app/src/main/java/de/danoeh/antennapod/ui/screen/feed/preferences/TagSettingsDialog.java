@@ -155,5 +155,6 @@ public class TagSettingsDialog extends DialogFragment {
             preferences.getTags().addAll(displayedTags);
             DBWriter.setFeedPreferences(preferences);
         }
+        DBWriter.fillPersonalQueues(requireContext().getApplicationContext());
     }
 }

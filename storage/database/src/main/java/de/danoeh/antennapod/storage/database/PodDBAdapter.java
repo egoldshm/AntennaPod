@@ -140,7 +140,10 @@ public class PodDBAdapter {
     public static final String TABLE_NAME_FAVORITES = "Favorites";
     public static final String TABLE_NAME_PERSONAL_QUEUES = "PersonalQueues";
     public static final String TABLE_NAME_PERSONAL_QUEUE_ITEMS = "PersonalQueueItems";
+    public static final String TABLE_NAME_PERSONAL_QUEUE_OFFERED = "PersonalQueueOffered";
     public static final String TABLE_NAME_LISTENING_SESSIONS = "ListeningSessions";
+    private static final String TABLE_NAME_PERSONAL_SCHEMA = "PersonalSchema";
+    private static final int PERSONAL_SCHEMA_VERSION = 2;
 
     // SQL Statements for creating new tables
     private static final String TABLE_PRIMARY_KEY = KEY_ID
@@ -284,6 +287,7 @@ public class PodDBAdapter {
             TABLE_NAME_FAVORITES,
             TABLE_NAME_PERSONAL_QUEUES,
             TABLE_NAME_PERSONAL_QUEUE_ITEMS,
+            TABLE_NAME_PERSONAL_QUEUE_OFFERED,
             TABLE_NAME_LISTENING_SESSIONS
     };
 
@@ -964,6 +968,7 @@ public class PodDBAdapter {
             db.delete(TABLE_NAME_FEED_ITEMS, KEY_ID + " IN (" + itemIds + ")", null);
             db.delete(TABLE_NAME_FAVORITES, KEY_FEEDITEM + " IN (" + itemIds + ")", null);
             db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, KEY_FEEDITEM + " IN (" + itemIds + ")", null);
+            db.delete(TABLE_NAME_PERSONAL_QUEUE_OFFERED, KEY_FEEDITEM + " IN (" + itemIds + ")", null);
             db.setTransactionSuccessful();
         } catch (SQLException e) {
             Log.e(TAG, Log.getStackTraceString(e));
@@ -1126,7 +1131,8 @@ public class PodDBAdapter {
     }
 
     public final Cursor getPersonalQueuesCursor() {
-        return db.rawQuery("SELECT id, name, active, feeds, tags, filled_feeds, filled_until FROM "
+        return db.rawQuery("SELECT id, name, active, feeds, tags, filled_feeds, filled_until,"
+                + " oldest_first FROM "
                 + TABLE_NAME_PERSONAL_QUEUES + " ORDER BY id", null);
     }
 
@@ -1139,7 +1145,8 @@ public class PodDBAdapter {
     }
 
     public final Cursor getWaitingInPersonalQueuesCursor() {
-        return db.rawQuery("SELECT DISTINCT feeditem FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS, null);
+        return db.rawQuery("SELECT DISTINCT feeditem FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS
+                + " WHERE queue IN (SELECT id FROM " + TABLE_NAME_PERSONAL_QUEUES + ")", null);
     }
 
     public long insertPersonalQueue(String name, boolean active) {
@@ -1149,8 +1156,9 @@ public class PodDBAdapter {
         return db.insert(TABLE_NAME_PERSONAL_QUEUES, null, values);
     }
 
-    public void updatePersonalQueue(long queueId, String name, String feeds, String tags) {
+    public void updatePersonalQueue(long queueId, String name, String feeds, String tags, boolean oldestFirst) {
         ContentValues values = new ContentValues();
+        values.put("oldest_first", oldestFirst ? 1 : 0);
         values.put("name", name);
         values.put("feeds", feeds);
         values.put("tags", tags);
@@ -1165,15 +1173,28 @@ public class PodDBAdapter {
     }
 
     public void deletePersonalQueue(long queueId) {
-        db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "queue = " + queueId, null);
-        db.delete(TABLE_NAME_PERSONAL_QUEUES, "id = " + queueId + " AND active = 0", null);
-    }
-
-    public void addToWaitingPersonalQueue(long queueId, List<FeedItem> items) {
         db.beginTransactionNonExclusive();
         try {
+            if (db.delete(TABLE_NAME_PERSONAL_QUEUES, "id = " + queueId + " AND active = 0", null) > 0) {
+                db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "queue = " + queueId, null);
+                db.delete(TABLE_NAME_PERSONAL_QUEUE_OFFERED, "queue = " + queueId, null);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public void addToWaitingPersonalQueue(long queueId, List<FeedItem> items, boolean atFront) {
+        db.beginTransactionNonExclusive();
+        try {
+            long id = atFront ? DatabaseUtils.longForQuery(db, "SELECT COALESCE(MIN(id), 0) FROM "
+                    + TABLE_NAME_PERSONAL_QUEUE_ITEMS, null) - items.size() : 0;
             for (FeedItem item : items) {
                 ContentValues values = new ContentValues();
+                if (atFront) {
+                    values.put("id", id++);
+                }
                 values.put("queue", queueId);
                 values.put("feeditem", item.getId());
                 db.insertWithOnConflict(TABLE_NAME_PERSONAL_QUEUE_ITEMS, null, values,
@@ -1185,8 +1206,62 @@ public class PodDBAdapter {
         }
     }
 
-    public void removeFromWaitingPersonalQueues(long itemId) {
-        db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "feeditem = " + itemId, null);
+    public int removeFromWaitingPersonalQueues(List<FeedItem> items) {
+        int removed = 0;
+        db.beginTransactionNonExclusive();
+        try {
+            for (FeedItem item : items) {
+                removed += db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, "feeditem = " + item.getId(), null);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+        return removed;
+    }
+
+    public void setOfferedToPersonalQueue(long queueId, List<FeedItem> items) {
+        db.beginTransactionNonExclusive();
+        try {
+            for (FeedItem item : items) {
+                ContentValues values = new ContentValues();
+                values.put("queue", queueId);
+                values.put("feeditem", item.getId());
+                db.insertWithOnConflict(TABLE_NAME_PERSONAL_QUEUE_OFFERED, null, values,
+                        SQLiteDatabase.CONFLICT_IGNORE);
+            }
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    public final Cursor getAutomaticItemsInPersonalQueueCursor(long queueId, boolean active, String feedIds) {
+        return db.rawQuery("SELECT " + TABLE_NAME_FEED_ITEMS + ".id FROM " + TABLE_NAME_FEED_ITEMS
+                + " WHERE " + TABLE_NAME_FEED_ITEMS + ".feed IN (" + feedIds + ")"
+                + " AND " + TABLE_NAME_FEED_ITEMS + ".id IN (" + offeredToPersonalQueue(queueId) + ")"
+                + " AND " + TABLE_NAME_FEED_ITEMS + ".id IN (" + itemsInPersonalQueue(queueId, active) + ")", null);
+    }
+
+    public void forgetAutomaticItems(long queueId, String itemIds) {
+        db.beginTransactionNonExclusive();
+        try {
+            String condition = "queue = " + queueId + " AND feeditem IN (" + itemIds + ")";
+            db.delete(TABLE_NAME_PERSONAL_QUEUE_ITEMS, condition, null);
+            db.delete(TABLE_NAME_PERSONAL_QUEUE_OFFERED, condition, null);
+            db.setTransactionSuccessful();
+        } finally {
+            db.endTransaction();
+        }
+    }
+
+    private static String offeredToPersonalQueue(long queueId) {
+        return "SELECT feeditem FROM " + TABLE_NAME_PERSONAL_QUEUE_OFFERED + " WHERE queue = " + queueId;
+    }
+
+    private static String itemsInPersonalQueue(long queueId, boolean active) {
+        return active ? "SELECT feeditem FROM " + TABLE_NAME_QUEUE
+                : "SELECT feeditem FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS + " WHERE queue = " + queueId;
     }
 
     public void switchPersonalQueue(long fromQueueId, long toQueueId) {
@@ -1213,26 +1288,29 @@ public class PodDBAdapter {
         return DatabaseUtils.longForQuery(db, "SELECT COALESCE(MAX(id), 0) FROM " + TABLE_NAME_FEED_ITEMS, null);
     }
 
-    public final Cursor getUnplayedItemsForPersonalQueueCursor(String feedIds, long afterItemId,
-                                                                long untilItemId, int limit) {
+    public final Cursor getUnplayedItemsForPersonalQueueCursor(long queueId, boolean active, String feedIds,
+                                                                long afterItemId, boolean oldestFirst, int limit) {
         return db.rawQuery(SELECT_FEED_ITEMS_AND_MEDIA
                 + " WHERE " + TABLE_NAME_FEED_ITEMS + ".feed IN (" + feedIds + ")"
                 + " AND " + TABLE_NAME_FEED_ITEMS + ".id > " + afterItemId
-                + " AND " + TABLE_NAME_FEED_ITEMS + ".id <= " + untilItemId
                 + " AND " + TABLE_NAME_FEED_ITEMS + ".read != " + FeedItem.PLAYED
                 + " AND " + TABLE_NAME_FEED_MEDIA + ".id IS NOT NULL"
-                + " ORDER BY " + TABLE_NAME_FEED_ITEMS + ".pubDate DESC LIMIT " + limit, null);
+                + " AND " + TABLE_NAME_FEED_ITEMS + ".id NOT IN (" + offeredToPersonalQueue(queueId) + ")"
+                + " AND " + TABLE_NAME_FEED_ITEMS + ".id NOT IN (" + itemsInPersonalQueue(queueId, active) + ")"
+                + " ORDER BY " + TABLE_NAME_FEED_ITEMS + ".pubDate " + (oldestFirst ? "ASC" : "DESC")
+                + " LIMIT " + limit, null);
     }
 
-    public void recordListening(FeedMedia media, String queueName, int fromPosition, int toPosition,
+    public void recordListening(FeedMedia media, int fromPosition, int toPosition,
                                 long listenedDuration, long timestamp, long maximumPause) {
         FeedItem item = media.getItem();
         long chunkStart = timestamp - listenedDuration;
         long lastSession = -1;
-        try (Cursor cursor = db.rawQuery("SELECT id, feeditem, end_time FROM " + TABLE_NAME_LISTENING_SESSIONS
-                + " ORDER BY id DESC LIMIT 1", null)) {
+        try (Cursor cursor = db.rawQuery("SELECT id, feeditem, end_time, finished, end_position FROM "
+                + TABLE_NAME_LISTENING_SESSIONS + " ORDER BY id DESC LIMIT 1", null)) {
             if (cursor.moveToFirst() && cursor.getLong(1) == item.getId()
-                    && Math.abs(chunkStart - cursor.getLong(2)) <= maximumPause) {
+                    && Math.abs(chunkStart - cursor.getLong(2)) <= maximumPause
+                    && (cursor.getInt(3) == 0 || fromPosition >= cursor.getInt(4) - 1000)) {
                 lastSession = cursor.getLong(0);
             }
         }
@@ -1248,10 +1326,10 @@ public class PodDBAdapter {
         ContentValues values = new ContentValues();
         values.put("feeditem", item.getId());
         values.put("podcast_title", feed == null || feed.getTitle() == null ? "" : feed.getTitle());
-        values.put("podcast_url", feed == null || feed.getDownloadUrl() == null ? "" : feed.getDownloadUrl());
+        values.put("podcast_url", "");
         values.put("episode_title", item.getTitle() == null ? "" : item.getTitle());
-        values.put("episode_url", media.getDownloadUrl() == null ? "" : media.getDownloadUrl());
-        values.put("queue_name", queueName);
+        values.put("episode_url", "");
+        values.put("queue_name", getPersonalQueueNameOfItem(item.getId()));
         values.put("start_time", chunkStart);
         values.put("end_time", timestamp);
         values.put("listened_duration", listenedDuration);
@@ -1262,9 +1340,19 @@ public class PodDBAdapter {
         db.insert(TABLE_NAME_LISTENING_SESSIONS, null, values);
     }
 
-    public void markListeningFinished(long itemId) {
-        db.execSQL("UPDATE " + TABLE_NAME_LISTENING_SESSIONS + " SET finished = 1 WHERE id = (SELECT MAX(id) FROM "
-                + TABLE_NAME_LISTENING_SESSIONS + " WHERE feeditem = " + itemId + ")");
+    private String getPersonalQueueNameOfItem(long itemId) {
+        try (Cursor cursor = db.rawQuery("SELECT name FROM " + TABLE_NAME_PERSONAL_QUEUES
+                + " WHERE (active = 1 AND " + itemId + " IN (SELECT feeditem FROM " + TABLE_NAME_QUEUE + "))"
+                + " OR (active = 0 AND id IN (SELECT queue FROM " + TABLE_NAME_PERSONAL_QUEUE_ITEMS
+                + " WHERE feeditem = " + itemId + ")) ORDER BY active DESC LIMIT 1", null)) {
+            return cursor.moveToFirst() ? cursor.getString(0) : "";
+        }
+    }
+
+    public void markListeningFinished(long itemId, long notBefore) {
+        db.execSQL("UPDATE " + TABLE_NAME_LISTENING_SESSIONS + " SET finished = 1 WHERE end_time >= " + notBefore
+                + " AND id = (SELECT MAX(id) FROM " + TABLE_NAME_LISTENING_SESSIONS
+                + " WHERE feeditem = " + itemId + ")");
     }
 
     public void clearListeningSessions() {
@@ -1272,7 +1360,7 @@ public class PodDBAdapter {
     }
 
     public final Cursor getListeningSessionsCursor() {
-        return db.rawQuery("SELECT podcast_title, podcast_url, episode_title, episode_url, queue_name, start_time,"
+        return db.rawQuery("SELECT start_time || '-' || feeditem, podcast_title, episode_title, queue_name, start_time,"
                 + " end_time, listened_duration, content_duration, start_position, end_position, episode_duration,"
                 + " finished FROM " + TABLE_NAME_LISTENING_SESSIONS + " ORDER BY start_time", null);
     }
@@ -1824,6 +1912,38 @@ public class PodDBAdapter {
                 db.execSQL(CREATE_TABLE_PERSONAL_QUEUES);
                 db.execSQL(CREATE_TABLE_PERSONAL_QUEUE_ITEMS);
                 db.execSQL(CREATE_TABLE_LISTENING_SESSIONS);
+                upgradePersonalSchema(db);
+            }
+        }
+
+        private static void upgradePersonalSchema(final SQLiteDatabase db) {
+            db.execSQL("CREATE TABLE IF NOT EXISTS " + TABLE_NAME_PERSONAL_SCHEMA + " (version INTEGER NOT NULL)");
+            long version = DatabaseUtils.longForQuery(db,
+                    "SELECT COALESCE(MAX(version), 1) FROM " + TABLE_NAME_PERSONAL_SCHEMA, null);
+            if (version >= PERSONAL_SCHEMA_VERSION) {
+                return;
+            }
+            db.beginTransaction();
+            try {
+                db.execSQL("ALTER TABLE " + TABLE_NAME_PERSONAL_QUEUES
+                        + " ADD COLUMN oldest_first INTEGER NOT NULL DEFAULT 0");
+                db.execSQL("CREATE TABLE " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
+                        + " (queue INTEGER NOT NULL, feeditem INTEGER NOT NULL, PRIMARY KEY(queue, feeditem))");
+                String fromFilledFeed = " INNER JOIN " + TABLE_NAME_FEED_ITEMS + " ON " + TABLE_NAME_FEED_ITEMS
+                        + ".id = content.feeditem WHERE ',' || queues.filled_feeds || ',' LIKE '%,' || "
+                        + TABLE_NAME_FEED_ITEMS + ".feed || ',%'";
+                db.execSQL("INSERT OR IGNORE INTO " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
+                        + " SELECT queues.id, content.feeditem FROM " + TABLE_NAME_PERSONAL_QUEUES + " AS queues"
+                        + " INNER JOIN " + TABLE_NAME_PERSONAL_QUEUE_ITEMS + " AS content"
+                        + " ON content.queue = queues.id" + fromFilledFeed);
+                db.execSQL("INSERT OR IGNORE INTO " + TABLE_NAME_PERSONAL_QUEUE_OFFERED
+                        + " SELECT queues.id, content.feeditem FROM " + TABLE_NAME_PERSONAL_QUEUES + " AS queues"
+                        + " INNER JOIN " + TABLE_NAME_QUEUE + " AS content ON queues.active = 1" + fromFilledFeed);
+                db.execSQL("UPDATE " + TABLE_NAME_LISTENING_SESSIONS + " SET podcast_url = '', episode_url = ''");
+                db.execSQL("INSERT INTO " + TABLE_NAME_PERSONAL_SCHEMA + " VALUES (" + PERSONAL_SCHEMA_VERSION + ")");
+                db.setTransactionSuccessful();
+            } finally {
+                db.endTransaction();
             }
         }
     }

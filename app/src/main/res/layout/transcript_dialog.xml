@@ -13,6 +13,52 @@
         android:layout_height="?attr/actionBarSize"
         app:title="@string/transcript" />
 
+    <LinearLayout
+        android:id="@+id/searchLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp"
+        android:visibility="gone">
+
+        <EditText
+            android:id="@+id/searchInput"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:hint="@string/transcript_search_hint"
+            android:imeOptions="actionSearch"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:maxLines="1"
+            android:minHeight="48dp" />
+
+        <TextView
+            android:id="@+id/resultCountLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="8dp"
+            android:visibility="gone" />
+
+        <ImageButton
+            android:id="@+id/previousResultButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/transcript_search_previous"
+            app:srcCompat="@drawable/ic_arrow_full_up" />
+
+        <ImageButton
+            android:id="@+id/nextResultButton"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/transcript_search_next"
+            app:srcCompat="@drawable/ic_arrow_full_down" />
+
+    </LinearLayout>
+
     <ProgressBar
         android:id="@+id/progLoading"
         android:layout_width="match_parent"

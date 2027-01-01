@@ -1,7 +1,12 @@
 package de.danoeh.antennapod.ui.screen.playback;
 
 import android.content.Context;
+import android.graphics.Color;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -19,12 +24,14 @@ import de.danoeh.antennapod.ui.transcript.TranscriptViewholder;
 import java.util.HashSet;
 import java.util.Set;
 import org.apache.commons.lang3.ObjectUtils;
+import org.apache.commons.lang3.StringUtils;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
 import org.jsoup.internal.StringUtil;
 
 public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptViewholder> {
+    private static final int SEARCH_RESULT_BACKGROUND = 0xffffd54f;
     private final SegmentClickListener segmentClickListener;
     private final Context context;
     private FeedMedia media;
@@ -32,6 +39,7 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptViewholder
     private int highlightPosition = -1;
     private boolean inMultiselectMode = false;
     private final HashSet<Integer> selectedPositions = new HashSet<>();
+    private String searchQuery = "";
 
     public TranscriptAdapter(Context context, SegmentClickListener segmentClickListener) {
         this.context = context;
@@ -50,6 +58,27 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptViewholder
         }
         this.media = media;
         notifyDataSetChanged();
+    }
+
+    public void setSearchQuery(@NonNull String searchQuery) {
+        this.searchQuery = searchQuery;
+        notifyDataSetChanged();
+    }
+
+    private CharSequence markSearchResults(String text) {
+        int position = searchQuery.isEmpty() ? -1 : StringUtils.indexOfIgnoreCase(text, searchQuery);
+        if (position < 0) {
+            return text;
+        }
+        SpannableString marked = new SpannableString(text);
+        while (position >= 0) {
+            int end = position + searchQuery.length();
+            marked.setSpan(new BackgroundColorSpan(SEARCH_RESULT_BACKGROUND), position, end,
+                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            marked.setSpan(new ForegroundColorSpan(Color.BLACK), position, end, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            position = StringUtils.indexOfIgnoreCase(text, searchQuery, end);
+        }
+        return marked;
     }
 
     public void setMultiselectMode(boolean multiselectMode) {
@@ -92,11 +121,11 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptViewholder
             if (position > 0 && media.getTranscript()
                     .getSegmentAt(position - 1).getSpeaker().equals(seg.getSpeaker())) {
                 holder.viewTimecode.setVisibility(View.GONE);
-                holder.viewContent.setText(seg.getWords());
+                holder.viewContent.setText(markSearchResults(seg.getWords()));
             } else {
                 holder.viewTimecode.setVisibility(View.VISIBLE);
                 holder.viewTimecode.setText(timecode + " • " + seg.getSpeaker());
-                holder.viewContent.setText(seg.getWords());
+                holder.viewContent.setText(markSearchResults(seg.getWords()));
             }
         } else {
             Set<String> speakers = media.getTranscript().getSpeakers();
@@ -106,13 +135,16 @@ public class TranscriptAdapter extends RecyclerView.Adapter<TranscriptViewholder
             } else {
                 holder.viewTimecode.setVisibility(View.GONE);
             }
-            holder.viewContent.setText(seg.getWords());
+            holder.viewContent.setText(markSearchResults(seg.getWords()));
         }
 
         if (inMultiselectMode) {
             highlightViewHolder(holder, selectedPositions.contains(position));
         } else {
             highlightViewHolder(holder, position == highlightPosition);
+            if (!searchQuery.isEmpty() && StringUtils.containsIgnoreCase(seg.getWords(), searchQuery)) {
+                holder.viewContent.setAlpha(1.0f);
+            }
         }
     }
 

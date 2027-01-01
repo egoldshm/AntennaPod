@@ -229,8 +229,10 @@ public final class DBReader {
                 for (String tag : TextUtils.split(cursor.getString(4), FeedPreferences.TAG_SEPARATOR)) {
                     tags.add(tag);
                 }
-                queues.add(new PersonalQueue(cursor.getLong(0), cursor.getString(1), cursor.getInt(2) == 1,
-                        parseIds(cursor.getString(3)), tags));
+                PersonalQueue queue = new PersonalQueue(cursor.getLong(0), cursor.getString(1),
+                        cursor.getInt(2) == 1, parseIds(cursor.getString(3)), tags);
+                queue.setOldestFirst(cursor.getInt(7) == 1);
+                queues.add(queue);
             }
         }
         for (PersonalQueue queue : queues) {
@@ -252,15 +254,16 @@ public final class DBReader {
     }
 
     @NonNull
-    static synchronized List<FeedItem> getUnplayedItemsForPersonalQueue(Set<Long> feedIds, long afterItemId,
-                                                                        long untilItemId, int limit) {
-        if (feedIds.isEmpty()) {
+    static synchronized List<FeedItem> getUnplayedItemsForPersonalQueue(PersonalQueue queue, Set<Long> feedIds,
+                                                                        long afterItemId, int limit) {
+        if (feedIds.isEmpty() || limit <= 0) {
             return new ArrayList<>();
         }
         PodDBAdapter adapter = PodDBAdapter.getInstance();
         adapter.open();
         try (FeedItemCursor cursor = new FeedItemCursor(adapter.getUnplayedItemsForPersonalQueueCursor(
-                TextUtils.join(",", feedIds), afterItemId, untilItemId, limit))) {
+                queue.getId(), queue.isActive(), TextUtils.join(",", feedIds), afterItemId,
+                queue.isOldestFirst(), limit))) {
             List<FeedItem> items = extractItemlistFromCursor(cursor);
             loadFeedDataOfFeedItemList(items);
             return items;
@@ -292,9 +295,9 @@ public final class DBReader {
             List<ListeningSession> sessions = new ArrayList<>(cursor.getCount());
             while (cursor.moveToNext()) {
                 sessions.add(new ListeningSession(cursor.getString(0), cursor.getString(1), cursor.getString(2),
-                        cursor.getString(3), cursor.getString(4), cursor.getLong(5), cursor.getLong(6),
-                        cursor.getLong(7), cursor.getLong(8), cursor.getInt(9), cursor.getInt(10),
-                        cursor.getInt(11), cursor.getInt(12) == 1));
+                        cursor.getString(3), cursor.getLong(4), cursor.getLong(5),
+                        cursor.getLong(6), cursor.getLong(7), cursor.getInt(8), cursor.getInt(9),
+                        cursor.getInt(10), cursor.getInt(11) == 1));
             }
             return sessions;
         } finally {

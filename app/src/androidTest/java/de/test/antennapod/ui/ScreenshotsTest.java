@@ -37,6 +37,7 @@ import static androidx.test.espresso.action.ViewActions.closeSoftKeyboard;
 import static androidx.test.espresso.action.ViewActions.replaceText;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
 import static androidx.test.espresso.action.ViewActions.swipeUp;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
@@ -126,6 +127,10 @@ public class ScreenshotsTest {
         screenshot("queue-switch");
         onView(withText(activityRule.getActivity().getString(R.string.personal_queue_new))).perform(click());
         screenshot("queue-new");
+        onView(withId(R.id.feedsButton)).perform(click());
+        onView(withText(DBReader.getFeedList().get(0).getTitle())).inRoot(isDialog()).perform(click());
+        onView(withText(R.string.confirm_label)).inRoot(isDialog()).perform(click());
+        screenshot("queue-new-automatic");
     }
 
     private void selectScope(int label) {

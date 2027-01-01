@@ -17,7 +17,7 @@ import static org.junit.Assert.assertTrue;
 @RunWith(RobolectricTestRunner.class)
 public class ListeningHistoryWriterTest {
     private static final List<ListeningSession> SESSIONS = Collections.singletonList(new ListeningSession(
-            "הסכת, \"יומי\"", "http://example.com/feed", "=1+1", "http://example.com/1.mp3", "לימוד",
+            "1000000-7", "הסכת, \"יומי\"", "=1+1", "לימוד",
             1000000, 1600000, 600000, 900000, 0, 900000, 1800000, true));
 
     @Test
@@ -26,7 +26,10 @@ public class ListeningHistoryWriterTest {
         ListeningHistoryWriter.writeCsv(SESSIONS, writer);
         String[] lines = writer.toString().split("\r\n");
         assertEquals(2, lines.length);
-        assertTrue(lines[1].contains("\"הסכת, \"\"יומי\"\"\",\"'=1+1\",\"לימוד\",10.0,15.0,0,900,1800,true,"));
+        assertTrue(lines[1].contains("\"הסכת, \"\"יומי\"\"\",\"'=1+1\",\"לימוד\",600,900,0,900,1800,true"));
+        assertTrue(lines[0].startsWith("\uFEFFsession_id,"));
+        assertTrue(lines[1].startsWith("1000000-7,"));
+        assertEquals(lines[0].split(",").length, 13);
     }
 
     @Test

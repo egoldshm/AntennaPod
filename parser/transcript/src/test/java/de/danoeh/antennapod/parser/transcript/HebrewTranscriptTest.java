@@ -70,6 +70,18 @@ public class HebrewTranscriptTest {
         assertEquals("שלישי", transcript.getSegmentAt(2).getWords());
     }
 
+    @Test
+    public void testVttSkipsBrokenAndEmptyCues() {
+        Transcript transcript = TranscriptParser.parse("WEBVTT\n\n"
+                + "00:00:00.000 --> 00:00:06.000\nראשון\n\n"
+                + "not a time --> 00:00:09.000\nפגום\n\n"
+                + "00:00:09.000 --> 00:00:12.000\n<v רן></v>\n\n"
+                + "00:00:12.000 --> 00:00:18.000\nאחרון\n", "text/vtt; charset=utf-8");
+        assertEquals(2, transcript.getSegmentCount());
+        assertEquals("ראשון", transcript.getSegmentAt(0).getWords());
+        assertEquals("אחרון", transcript.getSegmentAt(1).getWords());
+    }
+
     private String word(String speaker, double start, double end, String body) {
         return "{\"speaker\":\"" + speaker + "\",\"startTime\":" + start + ",\"endTime\":" + end
                 + ",\"body\":\"" + body + "\"}";

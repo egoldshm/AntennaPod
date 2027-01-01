@@ -286,6 +286,13 @@
     <string name="personal_queue_name_missing">נא להזין שם</string>
     <string name="personal_queue_active">פעיל · %1$s</string>
     <string name="personal_queue_fill_explanation">מילוי אוטומטי בפרקים שעוד לא הושמעו מתוך (לא חובה):</string>
+    <string name="personal_queue_newest_first">מהפרק החדש לישן</string>
+    <string name="personal_queue_oldest_first">מהפרק הישן לחדש, מההתחלה</string>
+    <string name="personal_queue_automatic_explanation">התור מחזיק בערך 20 פרקים בכל פעם. כשמסיימים פרק נכנס הבא אחריו, עד ששומעים הכול. אפשר גם להוסיף פרקים ידנית.</string>
+    <string name="personal_queue_manual_explanation">לא נבחר מקור, ולכן התור ידני: יהיו בו רק פרקים שתוסיפו. להוספה, לחיצה ארוכה על פרק.</string>
+    <string name="transcript_search_hint">חיפוש בתמלול</string>
+    <string name="transcript_search_previous">התוצאה הקודמת</string>
+    <string name="transcript_search_next">התוצאה הבאה</string>
     <string name="personal_queue_choose_tags">תגיות (%1$d נבחרו)</string>
     <string name="personal_queue_choose_podcasts">הסכתים (%1$d נבחרו)</string>
     <string name="personal_queue_tags_title">מילוי לפי תגיות</string>

@@ -14,7 +14,7 @@ public class TranscriptSegment {
     }
 
     public void append(long newEndTime, String wordsToAppend) {
-        endTime = newEndTime;
+        endTime = Math.max(endTime, newEndTime);
         words += " " + wordsToAppend;
     }
 

@@ -5,6 +5,8 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.MenuItem;
@@ -32,11 +34,14 @@ import de.danoeh.antennapod.model.feed.TranscriptSegment;
 import de.danoeh.antennapod.playback.service.PlaybackController;
 import de.danoeh.antennapod.storage.database.DBReader;
 import de.danoeh.antennapod.storage.preferences.PlaybackPreferences;
+import de.danoeh.antennapod.ui.common.Keyboard;
 import de.danoeh.antennapod.ui.transcript.TranscriptUtils;
 import io.reactivex.rxjava3.core.Maybe;
 import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers;
 import io.reactivex.rxjava3.disposables.Disposable;
 import io.reactivex.rxjava3.schedulers.Schedulers;
+import java.util.Collections;
+import java.util.List;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 import org.greenrobot.eventbus.ThreadMode;
@@ -51,6 +56,8 @@ public class TranscriptDialogFragment extends DialogFragment
     private TranscriptAdapter adapter = null;
     private boolean doInitialScroll = true;
     private LinearLayoutManager layoutManager;
+    private List<Integer> searchResults = Collections.emptyList();
+    private int currentSearchResult = 0;
 
     @Override
     public void onResume() {
@@ -83,6 +90,28 @@ public class TranscriptDialogFragment extends DialogFragment
         viewBinding.toolbar.inflateMenu(R.menu.transcript);
         viewBinding.toolbar.setOnMenuItemClickListener(this::onMenuItemClick);
 
+        viewBinding.searchInput.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {
+                updateSearch(true);
+            }
+
+            @Override
+            public void afterTextChanged(Editable s) {
+            }
+        });
+        viewBinding.searchInput.setOnEditorActionListener((v, actionId, event) -> {
+            showSearchResult(currentSearchResult + 1);
+            return true;
+        });
+        viewBinding.previousResultButton.setOnClickListener(v -> showSearchResult(currentSearchResult - 1));
+        viewBinding.nextResultButton.setOnClickListener(v -> showSearchResult(currentSearchResult + 1));
+        viewBinding.searchLayout.setVisibility(View.GONE);
+
         viewBinding.followAudioCheckbox.setChecked(true);
         viewBinding.progLoading.setVisibility(View.VISIBLE);
         doInitialScroll = true;
@@ -95,11 +124,64 @@ public class TranscriptDialogFragment extends DialogFragment
         return dialog;
     }
 
+    private void toggleSearch() {
+        boolean show = viewBinding.searchLayout.getVisibility() != View.VISIBLE;
+        viewBinding.searchLayout.setVisibility(show ? View.VISIBLE : View.GONE);
+        viewBinding.searchInput.setText("");
+        if (show) {
+            viewBinding.searchInput.requestFocus();
+            Keyboard.show(getContext(), viewBinding.searchInput);
+        } else {
+            Keyboard.hide(getContext(), viewBinding.searchInput);
+            viewBinding.followAudioCheckbox.setChecked(true);
+        }
+    }
+
+    private void updateSearch(boolean jumpToResult) {
+        String query = viewBinding.searchInput.getText().toString().trim();
+        searchResults = transcript == null ? Collections.emptyList() : transcript.findSegmentsContaining(query);
+        adapter.setSearchQuery(query);
+        viewBinding.resultCountLabel.setVisibility(query.isEmpty() ? View.GONE : View.VISIBLE);
+        viewBinding.previousResultButton.setEnabled(!searchResults.isEmpty());
+        viewBinding.nextResultButton.setEnabled(!searchResults.isEmpty());
+        if (jumpToResult) {
+            int firstVisible = layoutManager.findFirstVisibleItemPosition();
+            int nearest = 0;
+            while (nearest < searchResults.size() - 1 && searchResults.get(nearest) < firstVisible) {
+                nearest++;
+            }
+            currentSearchResult = nearest;
+        }
+        currentSearchResult = Math.max(0, Math.min(currentSearchResult, searchResults.size() - 1));
+        updateResultCount();
+        if (jumpToResult && !searchResults.isEmpty()) {
+            showSearchResult(currentSearchResult);
+        }
+    }
+
+    private void showSearchResult(int result) {
+        if (searchResults.isEmpty()) {
+            return;
+        }
+        currentSearchResult = Math.floorMod(result, searchResults.size());
+        updateResultCount();
+        doInitialScroll = false;
+        viewBinding.followAudioCheckbox.setChecked(false);
+        viewBinding.transcriptList.stopScroll();
+        layoutManager.scrollToPositionWithOffset(searchResults.get(currentSearchResult), 0);
+    }
+
+    private void updateResultCount() {
+        viewBinding.resultCountLabel.setText(getString(R.string.transcript_search_result_count,
+                searchResults.isEmpty() ? 0 : currentSearchResult + 1, searchResults.size()));
+    }
+
     private void setMultiselectMode(boolean multiselectMode) {
         adapter.setMultiselectMode(multiselectMode);
         viewBinding.toolbar.getMenu().findItem(R.id.action_copy).setVisible(multiselectMode);
         viewBinding.toolbar.getMenu().findItem(R.id.action_cancel_copy).setVisible(multiselectMode);
         viewBinding.toolbar.getMenu().findItem(R.id.action_select_all).setVisible(multiselectMode);
+        viewBinding.toolbar.getMenu().findItem(R.id.action_search).setVisible(!multiselectMode);
         viewBinding.toolbar.getMenu().findItem(R.id.action_refresh).setVisible(!multiselectMode);
         viewBinding.followAudioCheckbox.setChecked(!multiselectMode);
     }
@@ -205,6 +287,9 @@ public class TranscriptDialogFragment extends DialogFragment
 
         viewBinding.progLoading.setVisibility(View.GONE);
         adapter.setMedia(media);
+        if (viewBinding.searchLayout.getVisibility() == View.VISIBLE) {
+            updateSearch(false);
+        }
     }
 
     public void scrollToPosition(int pos) {
@@ -250,7 +335,10 @@ public class TranscriptDialogFragment extends DialogFragment
 
     private boolean onMenuItemClick(MenuItem item) {
         int id = item.getItemId();
-        if (id == R.id.action_refresh) {
+        if (id == R.id.action_search) {
+            toggleSearch();
+            return true;
+        } else if (id == R.id.action_refresh) {
             viewBinding.progLoading.setVisibility(View.VISIBLE);
             loadMediaInfo(true);
             return true;

@@ -7,6 +7,7 @@ import android.os.ParcelFileDescriptor;
 import androidx.test.espresso.intent.rule.IntentsTestRule;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import de.danoeh.antennapod.R;
 import de.danoeh.antennapod.activity.MainActivity;
 import de.danoeh.antennapod.model.feed.Feed;
 import de.danoeh.antennapod.model.feed.FeedItem;
@@ -36,6 +37,9 @@ import java.util.concurrent.TimeUnit;
 
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.replaceText;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertFalse;
 
@@ -113,6 +117,11 @@ public class HebrewTranscriptScreenTest {
         screenshot("transcript-after-click");
         Awaitility.await().atMost(20, TimeUnit.SECONDS).until(() -> isHighlighted(lines[3]));
         screenshot("transcript-advanced");
+
+        onView(withId(R.id.action_search)).perform(click());
+        onView(withId(R.id.searchInput)).perform(replaceText("השיעור"));
+        onView(withId(R.id.resultCountLabel)).check(matches(withText("1/1")));
+        screenshot("transcript-search");
         EspressoTestUtils.tryKillPlaybackService();
     }
 

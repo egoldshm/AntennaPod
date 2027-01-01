@@ -68,6 +68,10 @@ public class RenameFeedDialog {
             preferences.getTags().add(title);
             DBWriter.setFeedPreferences(preferences);
         }
+        Activity activity = activityRef.get();
+        if (activity != null) {
+            DBWriter.renameTagInPersonalQueues(activity.getApplicationContext(), tag.getTitle(), title);
+        }
     }
 
 }

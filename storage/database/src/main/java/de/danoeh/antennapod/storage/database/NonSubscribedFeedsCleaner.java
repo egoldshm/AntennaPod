@@ -3,10 +3,12 @@ package de.danoeh.antennapod.storage.database;
 import android.content.Context;
 import android.util.Log;
 import de.danoeh.antennapod.model.feed.Feed;
+import de.danoeh.antennapod.model.feed.FeedItem;
 import de.danoeh.antennapod.model.feed.FeedItemFilter;
 import de.danoeh.antennapod.model.feed.SortOrder;
 
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ExecutionException;
 
 public class NonSubscribedFeedsCleaner {
@@ -23,7 +25,7 @@ public class NonSubscribedFeedsCleaner {
             DBReader.getFeedItemList(feed, new FeedItemFilter(FeedItemFilter.INCLUDE_NOT_SUBSCRIBED),
                     SortOrder.DATE_NEW_OLD, 0, Integer.MAX_VALUE);
             DBReader.loadFeedDataOfFeedItemList(feed.getItems());
-            if (shouldDelete(feed)) {
+            if (shouldDelete(feed) && !hasWaitingEpisode(feed)) {
                 Log.d(TAG, "Deleting unsubscribed feed " + feed.getTitle());
                 try {
                     DBWriter.deleteFeed(context, feed.getId()).get();
@@ -34,6 +36,16 @@ public class NonSubscribedFeedsCleaner {
             }
             feed.setItems(null); // Let it be garbage collected
         }
+    }
+
+    private static boolean hasWaitingEpisode(Feed feed) {
+        Set<Long> waitingItemIds = DBReader.getItemIdsWaitingInPersonalQueues();
+        for (FeedItem item : feed.getItems()) {
+            if (waitingItemIds.contains(item.getId())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean shouldDelete(Feed feed) {

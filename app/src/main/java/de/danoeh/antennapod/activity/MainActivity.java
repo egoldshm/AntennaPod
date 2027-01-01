@@ -562,7 +562,7 @@ public class MainActivity extends CastEnabledActivity implements NavigationToolb
     }
 
     private void setNavDrawerSize() {
-        if (drawerToggle == null) { // Tablet layout does not have a drawer
+        if (drawerLayout == null) { // Tablet layout does not have a drawer
             return;
         }
         float screenPercent = getResources().getInteger(R.integer.nav_drawer_screen_size_percent) * 0.01f;

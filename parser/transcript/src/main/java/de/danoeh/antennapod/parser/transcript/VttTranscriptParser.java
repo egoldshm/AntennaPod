@@ -55,7 +55,7 @@ public class VttTranscriptParser {
 
             Timings timings = parseCueTimings(line);
             if (timings == null) {
-                return null; // Input is broken
+                continue;
             }
 
             String payload = parseCuePayload(iterator);
@@ -67,9 +67,13 @@ public class VttTranscriptParser {
             }
 
             payload = Jsoup.parse(payload).text(); // remove all HTML tags
+            if (StringUtils.isBlank(payload)) {
+                continue;
+            }
 
             // should we merge this segment with the previous one?
             if (segment != null && segment.getSpeaker().equals(speaker)
+                    && timings.start >= segment.getStartTime()
                     && timings.end - segment.getStartTime() < TranscriptParser.MAX_SPAN) {
                 segment.append(timings.end, payload);
             } else {

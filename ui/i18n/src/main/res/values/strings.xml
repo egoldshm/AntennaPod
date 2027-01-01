@@ -406,6 +406,14 @@
     <string name="personal_queue_name_missing">Enter a name</string>
     <string name="personal_queue_active">Active · %1$s</string>
     <string name="personal_queue_fill_explanation">Fill automatically with unplayed episodes from (optional):</string>
+    <string name="personal_queue_newest_first">Newest episodes first</string>
+    <string name="personal_queue_oldest_first">Oldest episodes first, from the beginning</string>
+    <string name="personal_queue_automatic_explanation">The queue holds about 20 episodes at a time. When you finish one, the next one is added, until you have heard everything. You can also add episodes by hand.</string>
+    <string name="personal_queue_manual_explanation">Nothing is selected, so this queue is manual: only episodes that you add are in it. To add one, long-press an episode.</string>
+    <string name="transcript_search_hint">Search in transcript</string>
+    <string name="transcript_search_previous">Previous result</string>
+    <string name="transcript_search_next">Next result</string>
+    <string name="transcript_search_result_count" translatable="false">%1$d/%2$d</string>
     <string name="personal_queue_choose_tags">Tags (%1$d selected)</string>
     <string name="personal_queue_choose_podcasts">Podcasts (%1$d selected)</string>
     <string name="personal_queue_tags_title">Fill from tags</string>

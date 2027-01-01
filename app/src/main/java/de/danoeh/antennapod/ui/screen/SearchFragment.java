@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.util.Pair;
 import android.view.ContextMenu;
 import android.view.LayoutInflater;
 import android.view.MenuItem;
@@ -96,6 +97,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     private RecyclerView recyclerViewFeeds;
     private List<Feed> ownPodcasts = Collections.emptyList();
     private Disposable disposableQueues;
+    private boolean searchInterrupted = false;
     private HorizontalFeedListAdapter adapterFeeds;
     private Disposable disposableFeeds;
     private Disposable disposableEpisodes;
@@ -167,8 +169,18 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
     }
 
     @Override
+    public void onStart() {
+        super.onStart();
+        if (searchInterrupted) {
+            searchInterrupted = false;
+            search(true);
+        }
+    }
+
+    @Override
     public void onStop() {
         super.onStop();
+        searchInterrupted = progressBar.getVisibility() == View.VISIBLE;
         if (disposableFeeds != null) {
             disposableFeeds.dispose();
         }
@@ -293,7 +305,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         item.expandActionView();
         searchView = (SearchView) item.getActionView();
         searchView.setQueryHint(getString(R.string.search_label));
-        searchView.setQuery(getArguments().getString(ARG_QUERY), true);
+        searchView.setQuery(getArguments().getString(ARG_QUERY), false);
         searchView.requestFocus();
         searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
             @Override
@@ -306,6 +318,7 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
             @Override
             public boolean onQueryTextChange(String s) {
                 automaticSearchDebouncer.removeCallbacksAndMessages(null);
+                getArguments().putString(ARG_QUERY, s);
                 if (s.isEmpty() || s.endsWith(" ") || (lastQueryChange != 0
                         && System.currentTimeMillis() > lastQueryChange + SEARCH_DEBOUNCE_INTERVAL)) {
                     search(false);
@@ -431,8 +444,13 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         updateScopeChips();
         if (getScope() == Scope.QUEUES) {
             loadQueues(queues -> {
+                long selected = getArguments().getLong(ARG_QUEUE, QUEUE_ACTIVE);
+                if (selected == QUEUE_ALL) {
+                    scopeChips.get(Scope.QUEUES).setText(R.string.search_all_queues);
+                    updateQueryHint();
+                }
                 for (PersonalQueue queue : queues) {
-                    if (queue.isActive() && getArguments().getLong(ARG_QUEUE, QUEUE_ACTIVE) == QUEUE_ACTIVE) {
+                    if (queue.getId() == selected || (queue.isActive() && selected == QUEUE_ACTIVE)) {
                         scopeChips.get(Scope.QUEUES).setText(PersonalQueueDialogs.getDisplayName(
                                 requireContext(), queue));
                         updateQueryHint();
@@ -562,35 +580,35 @@ public class SearchFragment extends Fragment implements EpisodeItemListAdapter.O
         }
         final FeedItemFilter filter = scope == Scope.ARCHIVE
                 ? new FeedItemFilter(FeedItemFilter.INCLUDE_ARCHIVED) : FeedItemFilter.unfiltered();
-        if (scope == Scope.ALL || scope == Scope.ARCHIVE || scope == Scope.PODCASTS) {
+        if (scope == Scope.PODCASTS) {
             disposableFeeds = Observable.fromCallable(() -> DBReader.searchFeeds(query, filter))
                     .subscribeOn(Schedulers.computation())
                     .observeOn(AndroidSchedulers.mainThread())
-                    .subscribe(feeds -> {
-                        if (scope == Scope.PODCASTS) {
-                            showOwnPodcasts(feeds, query);
-                        } else {
-                            adapterFeeds.updateData(feeds);
-                        }
-                    }, error -> Log.e(TAG, Log.getStackTraceString(error)));
-        }
-        if (scope == Scope.PODCASTS) {
+                    .subscribe(feeds -> showOwnPodcasts(feeds, query),
+                            error -> Log.e(TAG, Log.getStackTraceString(error)));
             return;
         }
         final long feed = scope == Scope.FEED ? getArguments().getLong(ARG_FEED, 0) : 0;
         final long queue = getArguments().getLong(ARG_QUEUE, QUEUE_ACTIVE);
         disposableEpisodes = Observable.fromCallable(() -> {
+            List<Feed> feeds = scope == Scope.ALL || scope == Scope.ARCHIVE
+                    ? DBReader.searchFeeds(query, filter) : Collections.<Feed>emptyList();
             if (scope != Scope.QUEUES) {
-                return DBReader.searchFeedItems(feed, query, filter, scope == Scope.EPISODES);
+                return new Pair<>(feeds, DBReader.searchFeedItems(feed, query, filter, scope == Scope.EPISODES));
             }
-            return queue == QUEUE_ALL ? DBReader.searchAllQueues(query) : DBReader.searchQueue(query, queue);
+            return new Pair<>(feeds, queue == QUEUE_ALL
+                    ? DBReader.searchAllQueues(query) : DBReader.searchQueue(query, queue));
         })
                 .subscribeOn(Schedulers.computation())
                 .observeOn(AndroidSchedulers.mainThread())
-                .subscribe(items -> {
+                .subscribe(found -> {
                     progressBar.setVisibility(View.GONE);
+                    adapterFeeds.updateData(found.first);
                     emptyViewHandler.setTitle(getString(R.string.no_results_for_query, query));
-                    showEpisodes(items);
+                    showEpisodes(found.second);
+                    if (!found.first.isEmpty()) {
+                        emptyViewHandler.hide();
+                    }
                 }, error -> Log.e(TAG, Log.getStackTraceString(error)));
     }
 

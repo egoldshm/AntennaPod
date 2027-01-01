@@ -12,6 +12,7 @@ public class PersonalQueue {
     private final boolean active;
     private final Set<Long> feedIds;
     private final Set<String> tags;
+    private boolean oldestFirst = false;
     private int size = 0;
     private String nextEpisodeTitle = null;
 
@@ -57,6 +58,22 @@ public class PersonalQueue {
 
     public boolean isFilledAutomatically() {
         return !feedIds.isEmpty() || !tags.isEmpty();
+    }
+
+    public boolean isOldestFirst() {
+        return oldestFirst;
+    }
+
+    public void setOldestFirst(boolean oldestFirst) {
+        this.oldestFirst = oldestFirst;
+    }
+
+    @NonNull
+    public PersonalQueue copy() {
+        PersonalQueue copy = new PersonalQueue(id, name, active, feedIds, tags);
+        copy.setOldestFirst(oldestFirst);
+        copy.setContent(size, nextEpisodeTitle);
+        return copy;
     }
 
     public int getSize() {

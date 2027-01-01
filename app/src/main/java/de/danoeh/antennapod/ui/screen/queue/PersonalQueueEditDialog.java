@@ -3,6 +3,7 @@ package de.danoeh.antennapod.ui.screen.queue;
 import android.content.Context;
 import android.util.Log;
 import android.view.LayoutInflater;
+import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -31,7 +32,7 @@ public class PersonalQueueEditDialog {
 
     public PersonalQueueEditDialog(@NonNull Context context, @Nullable PersonalQueue queue) {
         this.context = context;
-        this.queue = queue != null ? queue
+        this.queue = queue != null ? queue.copy()
                 : new PersonalQueue(0, "", false, Collections.emptySet(), Collections.emptySet());
         binding = PersonalQueueEditDialogBinding.inflate(LayoutInflater.from(context));
     }
@@ -60,6 +61,7 @@ public class PersonalQueueEditDialog {
         binding.tagsButton.setEnabled(!tags.isEmpty());
         binding.tagsButton.setOnClickListener(v -> chooseTags(tags));
         binding.feedsButton.setOnClickListener(v -> chooseFeeds(feeds));
+        binding.orderGroup.check(queue.isOldestFirst() ? R.id.oldestFirstRadio : R.id.newestFirstRadio);
         updateLabels();
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
@@ -75,6 +77,7 @@ public class PersonalQueueEditDialog {
                 return;
             }
             queue.setName(name);
+            queue.setOldestFirst(binding.oldestFirstRadio.isChecked());
             DBWriter.savePersonalQueue(context.getApplicationContext(), queue);
             dialog.dismiss();
         });
@@ -84,6 +87,10 @@ public class PersonalQueueEditDialog {
         binding.tagsButton.setText(context.getString(R.string.personal_queue_choose_tags, queue.getTags().size()));
         binding.feedsButton.setText(context.getString(R.string.personal_queue_choose_podcasts,
                 queue.getFeedIds().size()));
+        boolean automatic = queue.isFilledAutomatically();
+        binding.orderGroup.setVisibility(automatic ? View.VISIBLE : View.GONE);
+        binding.explanationLabel.setText(automatic
+                ? R.string.personal_queue_automatic_explanation : R.string.personal_queue_manual_explanation);
     }
 
     private void chooseTags(List<String> tags) {
